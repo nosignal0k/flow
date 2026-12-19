@@ -3,6 +3,7 @@ import { create } from 'zustand';
 export interface ReplyDraftEntry {
   taskId: string;
   parentMessageId: string;
+  itemId?: string;
   content: string;
   links: string[];
   supersededByName?: string;
@@ -23,8 +24,19 @@ interface DraftState {
   // Keyed by `taskId` for the bottom session composer
   composerDrafts: Record<string, ComposerDraftEntry>;
 
-  setDraft: (taskId: string, parentMessageId: string, content: string, links?: string[]) => void;
-  markSuperseded: (taskId: string, parentMessageId: string, resolvedByName: string) => void;
+  setDraft: (
+    taskId: string,
+    parentMessageId: string,
+    content: string,
+    links?: string[],
+    itemId?: string,
+  ) => void;
+  markSuperseded: (
+    taskId: string,
+    parentMessageId: string,
+    resolvedByName: string,
+    itemId?: string,
+  ) => void;
   clearDraft: (taskId: string, parentMessageId: string) => void;
   getDraft: (taskId: string, parentMessageId: string) => ReplyDraftEntry | undefined;
 
@@ -53,11 +65,12 @@ export const useDraftStore = create<DraftState>((set, get) => ({
   drafts: {},
   composerDrafts: {},
 
-  setDraft: (taskId, parentMessageId, content, links) => {
+  setDraft: (taskId, parentMessageId, content, links, itemId) => {
     const key = buildDraftKey(taskId, parentMessageId);
     set((state) => {
       const existing = state.drafts[key];
       const nextLinks = links ?? existing?.links ?? [];
+      const nextItemId = itemId ?? existing?.itemId;
       if (!content && nextLinks.length === 0 && !existing?.supersededByName) {
         const next = { ...state.drafts };
         delete next[key];
@@ -69,6 +82,7 @@ export const useDraftStore = create<DraftState>((set, get) => ({
           [key]: {
             taskId,
             parentMessageId,
+            itemId: nextItemId,
             content,
             links: nextLinks,
             supersededByName: existing?.supersededByName,
@@ -79,7 +93,7 @@ export const useDraftStore = create<DraftState>((set, get) => ({
     });
   },
 
-  markSuperseded: (taskId, parentMessageId, resolvedByName) => {
+  markSuperseded: (taskId, parentMessageId, resolvedByName, itemId) => {
     const key = buildDraftKey(taskId, parentMessageId);
     set((state) => {
       const existing = state.drafts[key];
@@ -91,6 +105,7 @@ export const useDraftStore = create<DraftState>((set, get) => ({
           ...state.drafts,
           [key]: {
             ...existing,
+            itemId: itemId ?? existing.itemId,
             supersededByName: resolvedByName,
           },
         },

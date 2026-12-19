@@ -290,10 +290,20 @@ describe('M3 Inbox workbench, SSE draft protection, auto-advance, recall, review
           { status: 200, headers: { 'content-type': 'application/json' } },
         );
       }
-      if (url.includes('/api/v1/tasks/task-1/messages') && init?.method === 'POST') {
+      if (url.includes('/api/v1/inbox/items/item-race/reply') && init?.method === 'POST') {
         return new Response(
-          JSON.stringify({ message: makeMessage({ id: 'msg-plain', kind: 'plain', content: 'My unsent draft note' }) }),
-          { status: 201, headers: { 'content-type': 'application/json' } },
+          JSON.stringify({
+            message: makeMessage({
+              id: 'msg-archived',
+              kind: 'archived_late_reply',
+              reply_mode: 'none',
+              content: 'My unsent draft note',
+              resolved_by_name: 'Release Bot',
+            }),
+            downgraded_from_race: true,
+            resolved_by_name: 'Release Bot',
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
         );
       }
       if (url.includes('/api/v1/tasks/task-1/messages')) {
@@ -359,15 +369,17 @@ describe('M3 Inbox workbench, SSE draft protection, auto-advance, recall, review
     });
     expect(useInboxStore.getState().selectedTaskId).toBe('task-1');
 
-    // User clicks "Send as plain message" -> posts plain message (no mentions) & advances to task-2
+    // User clicks "Send as plain message" -> posts to /inbox/items/item-race/reply so backend saves
+    // attributed `archived_late_reply` (with resolved_by_name, no @), then advances to task-2
     fireEvent.click(screen.getByRole('button', { name: 'Send as plain message' }));
 
     await waitFor(() => {
-      const postCall = fetchSpy.mock.calls.find(
-        ([u, init]) => String(u).includes('/api/v1/tasks/task-1/messages') && init?.method === 'POST',
+      const replyCall = fetchSpy.mock.calls.find(
+        ([u, init]) =>
+          String(u).includes('/api/v1/inbox/items/item-race/reply') && init?.method === 'POST',
       );
-      expect(postCall).toBeDefined();
-      const sentBody = JSON.parse(String(postCall![1]!.body)) as Record<string, unknown>;
+      expect(replyCall).toBeDefined();
+      const sentBody = JSON.parse(String(replyCall![1]!.body)) as Record<string, unknown>;
       expect(sentBody.content).toBe('My unsent draft note');
       expect(sentBody.mention_ids).toBeUndefined();
     });

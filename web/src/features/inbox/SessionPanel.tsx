@@ -143,21 +143,27 @@ export function SessionPanel({ taskId, me, onInboxItemsResolved }: SessionPanelP
   });
 
   const sendArchivedPlainMutation = useMutation({
-    mutationFn: ({
+    mutationFn: async ({
       parentMessageId,
+      itemId,
       content,
       links,
     }: {
       parentMessageId: string;
+      itemId?: string;
       content: string;
       links: string[];
-    }) =>
-      api
-        .sendSessionMessage(taskId, {
-          content,
-          links: links.length > 0 ? links : undefined,
-        })
-        .then(() => parentMessageId),
+    }) => {
+      const cleanLinks = links.length > 0 ? links : undefined;
+      // PRD §5.3: reply to the superseded item so backend persists an attributed `archived_late_reply`
+      // carrying `resolved_by_name` (no @, no new todo). Fall back to plain message only if itemId absent.
+      if (itemId) {
+        await api.replyInboxItem(itemId, { content, links: cleanLinks });
+      } else {
+        await api.sendSessionMessage(taskId, { content, links: cleanLinks });
+      }
+      return parentMessageId;
+    },
     onSuccess: async (parentMessageId) => {
       clearDraft(taskId, parentMessageId);
       setActionError(null);
@@ -397,7 +403,9 @@ export function SessionPanel({ taskId, me, onInboxItemsResolved }: SessionPanelP
             </div>
             <Textarea
               value={entry.content}
-              onChange={(e) => setDraft(taskId, entry.parentMessageId, e.target.value)}
+              onChange={(e) =>
+                setDraft(taskId, entry.parentMessageId, e.target.value, undefined, entry.itemId)
+              }
               className="min-h-[68px] bg-[var(--surface-primary)]"
             />
             <div className="flex flex-wrap items-center justify-end gap-2">
@@ -419,6 +427,7 @@ export function SessionPanel({ taskId, me, onInboxItemsResolved }: SessionPanelP
                 onClick={() =>
                   sendArchivedPlainMutation.mutate({
                     parentMessageId: entry.parentMessageId,
+                    itemId: entry.itemId,
                     content: entry.content.trim(),
                     links: entry.links,
                   })
@@ -505,7 +514,9 @@ export function SessionPanel({ taskId, me, onInboxItemsResolved }: SessionPanelP
                     >
                       <Textarea
                         value={replyText}
-                        onChange={(e) => setDraft(taskId, item.message_id, e.target.value)}
+                        onChange={(e) =>
+                          setDraft(taskId, item.message_id, e.target.value, undefined, item.id)
+                        }
                         placeholder={t('inbox.pendingStrip.replyPlaceholder', {
                           name: item.requester_name_snapshot,
                         })}

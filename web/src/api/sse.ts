@@ -62,7 +62,7 @@ export function handleFlowSSEEvent(
       if (taskId && payload.message_id && payload.resolved_by_name) {
         useDraftStore
           .getState()
-          .markSuperseded(taskId, payload.message_id, payload.resolved_by_name);
+          .markSuperseded(taskId, payload.message_id, payload.resolved_by_name, payload.item_id);
       }
       if (taskId) {
         void queryClient.invalidateQueries({ queryKey: queryKeys.taskMessages(taskId) });
