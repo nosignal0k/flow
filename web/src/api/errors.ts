@@ -34,6 +34,18 @@ export function formatApiError(error: unknown, t: TFunction): string {
         return t('tasks.errors.taskTerminal');
       case 'NOT_PROJECT_MEMBER':
         return t('tasks.errors.notProjectMember');
+      case 'TASK_PAUSED':
+        return t('inbox.errors.taskPaused');
+      case 'RECALL_BLOCKED':
+        return t('inbox.errors.recallBlocked');
+      case 'INBOX_ITEM_CLOSED':
+        return t('inbox.errors.itemClosed');
+      case 'HANDOVER_PENDING':
+        return t('inbox.errors.handoverPending');
+      case 'MENTION_NOT_ALLOWED':
+        return t('inbox.errors.mentionNotAllowed');
+      case 'AGENT_MENTION_RATE_LIMITED':
+        return t('inbox.errors.agentMentionRateLimited');
       default:
         break;
     }

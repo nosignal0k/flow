@@ -99,9 +99,10 @@ export function TasksPage({ me }: TasksPageProps) {
         defaultProjectId={projectId}
       />
 
-      {/* Slide-over Card Detail & Audit Timeline Drawer */}
+      {/* Slide-over Card Detail & Live Session Drawer */}
       <TaskDetailDrawer
         taskId={selectedTaskId}
+        me={me}
         onClose={() => setSelectedTaskId(null)}
       />
     </div>

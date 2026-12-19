@@ -4,6 +4,7 @@ import { api } from '@/api/endpoints';
 import type {
   AccountKind,
   AccountStatus,
+  InboxSortParam,
   ListTasksParams,
   TimelineTasksParams,
 } from '@/api/types';
@@ -30,6 +31,8 @@ export const queryKeys = {
   taskTimeline: (params?: TimelineTasksParams) => ['tasks', 'timeline', params ?? {}] as const,
   taskDetail: (taskId: string) => ['tasks', 'detail', taskId] as const,
   taskMessages: (taskId: string) => ['tasks', 'messages', taskId] as const,
+  inbox: (params?: { sort?: InboxSortParam; team_id?: string; project_id?: string }) =>
+    ['inbox', params ?? {}] as const,
 };
 
 export function useSetupStatus() {

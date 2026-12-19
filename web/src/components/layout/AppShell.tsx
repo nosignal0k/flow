@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   CheckSquare,
   Inbox,
@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/endpoints';
 import { queryKeys } from '@/api/queries';
+import { useFlowSSE } from '@/api/sse';
 import type { AuthMeResponse } from '@/api/types';
 import { FlowLogo } from '@/components/FlowLogo';
 import { Badge } from '@/components/ui/Badge';
@@ -23,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { PreferencesControls } from '@/components/ui/PreferencesControls';
 import type { Locale } from '@/i18n';
 import { cn } from '@/lib/cn';
+import { useInboxStore } from '@/stores/useInboxStore';
 import { usePreferencesStore } from '@/stores/usePreferencesStore';
 import type { ThemeMode } from '@/theme/theme';
 
@@ -37,7 +39,18 @@ export function AppShell({ me }: AppShellProps) {
   const queryClient = useQueryClient();
   const sidebarCollapsed = usePreferencesStore((s) => s.sidebarCollapsed);
   const toggleSidebar = usePreferencesStore((s) => s.toggleSidebar);
+  const sseStatus = useInboxStore((s) => s.sseStatus);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Maintain live SSE stream while authenticated
+  useFlowSSE(true);
+
+  const inboxCountQuery = useQuery({
+    queryKey: queryKeys.inbox({ sort: 'ddl' }),
+    queryFn: () => api.listInbox({ sort: 'ddl' }),
+    staleTime: 30_000,
+  });
+  const inboxSessionCount = inboxCountQuery.data?.sessions.length ?? 0;
 
   const hasAdminScope =
     me.account.is_global_admin ||
@@ -156,7 +169,20 @@ export function AppShell({ me }: AppShellProps) {
                       )}
                       aria-hidden="true"
                     />
-                    {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                    {!sidebarCollapsed && <span className="truncate flex-1">{item.label}</span>}
+                    {item.to === '/inbox' && inboxSessionCount > 0 && (
+                      <span
+                        data-testid="inbox-nav-count"
+                        className={cn(
+                          'tabular-nums rounded-full bg-[var(--accent-brand)] text-[var(--ink-inverse)] text-[10.5px] font-semibold leading-none',
+                          sidebarCollapsed
+                            ? 'absolute right-1.5 top-1.5 px-1 py-0.5'
+                            : 'px-1.5 py-0.5',
+                        )}
+                      >
+                        {inboxSessionCount}
+                      </span>
+                    )}
                   </>
                 )}
               </NavLink>
@@ -256,6 +282,35 @@ export function AppShell({ me }: AppShellProps) {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <span
+              data-sse-status={sseStatus}
+              title={
+                sseStatus === 'connected'
+                  ? t('inbox.sseConnected')
+                  : sseStatus === 'reconnecting'
+                    ? t('inbox.sseReconnecting')
+                    : t('inbox.sseConnecting')
+              }
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]"
+            >
+              <span
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full',
+                  sseStatus === 'connected'
+                    ? 'bg-[var(--status-success)]'
+                    : sseStatus === 'reconnecting'
+                      ? 'bg-[var(--status-warning)]'
+                      : 'bg-[var(--ink-muted)]',
+                )}
+              />
+              <span>
+                {sseStatus === 'connected'
+                  ? t('inbox.sseConnected')
+                  : sseStatus === 'reconnecting'
+                    ? t('inbox.sseReconnecting')
+                    : t('inbox.sseConnecting')}
+              </span>
+            </span>
             <PreferencesControls
               onPersistTheme={handlePersistTheme}
               onPersistLocale={handlePersistLocale}
@@ -324,7 +379,14 @@ export function AppShell({ me }: AppShellProps) {
                 )
               }
             >
-              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span className="relative">
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                {item.to === '/inbox' && inboxSessionCount > 0 && (
+                  <span className="absolute -right-2 -top-1.5 tabular-nums rounded-full bg-[var(--accent-brand)] px-1 text-[9.5px] font-semibold leading-3.5 text-[var(--ink-inverse)]">
+                    {inboxSessionCount}
+                  </span>
+                )}
+              </span>
               <span>{item.label}</span>
             </NavLink>
           );
