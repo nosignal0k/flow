@@ -54,7 +54,7 @@ function AuthenticatedRoutes() {
       <Route element={<AppShell me={me} />}>
         <Route index element={<Navigate to="/inbox" replace />} />
         <Route path="/inbox" element={<InboxPage me={me} />} />
-        <Route path="/tasks" element={<TasksPage />} />
+        <Route path="/tasks" element={<TasksPage me={me} />} />
         <Route path="/admin" element={<AdminPage me={me} />} />
         <Route path="/settings" element={<SettingsPage me={me} />} />
         <Route path="*" element={<Navigate to="/inbox" replace />} />

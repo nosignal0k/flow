@@ -31,7 +31,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-query': ['@tanstack/react-query', 'zustand'],
+          'vendor-query': ['@tanstack/react-query', 'zustand', 'date-fns'],
           'vendor-i18n': ['i18next', 'react-i18next'],
           'vendor-ui': [
             '@radix-ui/react-dialog',

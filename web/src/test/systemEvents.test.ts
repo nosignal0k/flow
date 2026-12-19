@@ -90,4 +90,42 @@ describe('formatSystemEvent (bilingual)', () => {
   it('maintains 100% key parity between en-US and zh-CN dictionaries', () => {
     expect(collectKeys(zhCN)).toEqual(collectKeys(enUS));
   });
+
+  it('formats all 20 M2 backend system_event codes cleanly in en-US and zh-CN', async () => {
+    const m2Events: Array<{ eventType: string; payload: Record<string, unknown> }> = [
+      { eventType: 'task.created', payload: {} },
+      { eventType: 'task.title_changed', payload: { from: 'Old', to: 'New' } },
+      { eventType: 'task.priority_changed', payload: { from: 'P2', to: 'P0' } },
+      { eventType: 'task.goal_changed', payload: {} },
+      { eventType: 'task.acceptance_criteria_changed', payload: {} },
+      { eventType: 'task.start_date_changed', payload: { from: '2026-12-10', to: '2026-12-08' } },
+      { eventType: 'task.due_date_changed', payload: { from: '2026-12-18', to: '2026-12-22' } },
+      { eventType: 'task.auto_started', payload: {} },
+      { eventType: 'task.completed_directly', payload: {} },
+      { eventType: 'task.paused', payload: { from_status: 'in_progress' } },
+      { eventType: 'task.resumed', payload: { to_status: 'in_progress' } },
+      { eventType: 'task.cancelled', payload: { from_status: 'unstarted' } },
+      { eventType: 'task.checklist_added', payload: { title: 'Step 1' } },
+      { eventType: 'task.checklist_updated', payload: { title: 'Step 1 edited' } },
+      { eventType: 'task.checklist_toggled', payload: { title: 'Step 1', checked: true } },
+      { eventType: 'task.checklist_deleted', payload: { title: 'Step 1' } },
+      { eventType: 'task.custom_fields_updated', payload: {} },
+      { eventType: 'task.member_added', payload: { target: 'Bob', role: 'participant' } },
+      { eventType: 'task.member_removed', payload: { target: 'Bob', role: 'participant' } },
+      { eventType: 'task.observer_promoted', payload: { target: 'Carol' } },
+    ];
+
+    for (const lng of ['en-US', 'zh-CN'] as const) {
+      await i18n.changeLanguage(lng);
+      for (const evt of m2Events) {
+        const text = formatSystemEvent(
+          { eventType: evt.eventType, payload: evt.payload, actorName: 'Alex' },
+          i18n.t,
+        );
+        expect(text).not.toContain('System event:');
+        expect(text).not.toContain('系统事件：');
+        expect(text.length).toBeGreaterThan(3);
+      }
+    }
+  });
 });
