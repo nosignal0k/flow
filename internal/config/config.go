@@ -112,8 +112,10 @@ func Load() (Config, error) {
 		}
 	}
 
-	if secretHex := strings.TrimSpace(os.Getenv("FLOW_STATE_SECRET")); secretHex != "" {
-		cfg.StateSigningSecret = []byte(secretHex)
+	if secret := strings.TrimSpace(os.Getenv("FLOW_STATE_SIGNING_SECRET")); secret != "" {
+		cfg.StateSigningSecret = []byte(secret)
+	} else if secret := strings.TrimSpace(os.Getenv("FLOW_STATE_SECRET")); secret != "" {
+		cfg.StateSigningSecret = []byte(secret)
 	} else {
 		buf := make([]byte, 32)
 		if _, err := rand.Read(buf); err != nil {

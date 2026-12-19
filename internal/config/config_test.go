@@ -42,3 +42,24 @@ func TestLoadRejectsBadTimezoneAndURL(t *testing.T) {
 		t.Fatalf("expected error for invalid PublicURL scheme")
 	}
 }
+
+func TestLoadStateSigningSecretAliases(t *testing.T) {
+	t.Setenv("FLOW_STATE_SIGNING_SECRET", "")
+	t.Setenv("FLOW_STATE_SECRET", "legacy-secret-value")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load legacy FLOW_STATE_SECRET: %v", err)
+	}
+	if string(cfg.StateSigningSecret) != "legacy-secret-value" {
+		t.Fatalf("expected legacy secret, got %q", string(cfg.StateSigningSecret))
+	}
+
+	t.Setenv("FLOW_STATE_SIGNING_SECRET", "primary-signing-secret")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load primary FLOW_STATE_SIGNING_SECRET: %v", err)
+	}
+	if string(cfg.StateSigningSecret) != "primary-signing-secret" {
+		t.Fatalf("expected primary signing secret to take precedence, got %q", string(cfg.StateSigningSecret))
+	}
+}

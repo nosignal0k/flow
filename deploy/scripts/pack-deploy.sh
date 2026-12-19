@@ -11,9 +11,18 @@
 # =============================================================================
 set -euo pipefail
 
+CALLER_PWD="$(pwd)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEPLOY_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-OUT_DIR="${1:-${DEPLOY_DIR}}"
+if [[ -n "${1:-}" ]]; then
+  if [[ "$1" = /* ]]; then
+    OUT_DIR="$1"
+  else
+    OUT_DIR="${CALLER_PWD}/$1"
+  fi
+else
+  OUT_DIR="${DEPLOY_DIR}"
+fi
 
 if ! command -v docker >/dev/null 2>&1; then
   echo "ERROR: docker CLI not found in PATH." >&2
