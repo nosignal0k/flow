@@ -157,7 +157,8 @@ type ListTaskMessagesRequest struct {
 
 type ListTaskMessagesResponse struct {
 	Body struct {
-		Messages []SessionMessageDTO `json:"messages"`
+		Messages       []SessionMessageDTO `json:"messages"`
+		MyPendingItems []InboxItemDTO      `json:"my_pending_items"`
 	}
 }
 
@@ -803,14 +804,18 @@ func (s *Server) registerTaskRoutes() {
 		if err != nil {
 			return nil, err
 		}
-		msgs, err := s.svc.ListTaskMessages(ctx, p, taskID, in.AfterSeq, in.Limit)
+		res, err := s.svc.GetTaskMessagesWithPending(ctx, p, taskID, in.AfterSeq, in.Limit)
 		if err != nil {
 			return nil, mapServiceErr(err)
 		}
 		resp := &ListTaskMessagesResponse{}
-		resp.Body.Messages = make([]SessionMessageDTO, 0, len(msgs))
-		for _, m := range msgs {
-			resp.Body.Messages = append(resp.Body.Messages, toSessionMessageDTO(m))
+		resp.Body.Messages = make([]SessionMessageDTO, 0, len(res.Messages))
+		for _, mv := range res.Messages {
+			resp.Body.Messages = append(resp.Body.Messages, toSessionMessageDTO(mv.Message, mv.RecallableBySender))
+		}
+		resp.Body.MyPendingItems = make([]InboxItemDTO, 0, len(res.MyPendingItems))
+		for _, it := range res.MyPendingItems {
+			resp.Body.MyPendingItems = append(resp.Body.MyPendingItems, toInboxItemDTO(it))
 		}
 		return resp, nil
 	})

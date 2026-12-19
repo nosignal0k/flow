@@ -334,12 +334,16 @@ type SessionMessageDTO struct {
 	SenderNameSnapshot string              `json:"sender_name_snapshot"`
 	SenderKindSnapshot string              `json:"sender_kind_snapshot"`
 	SenderRoleSnapshot string              `json:"sender_role_snapshot"`
+	ResolvedByID       *string             `json:"resolved_by_id"`
+	ResolvedByName     *string             `json:"resolved_by_name"`
+	ResolvedAt         *string             `json:"resolved_at"`
 	RecalledAt         *string             `json:"recalled_at"`
+	RecallableBySender bool                `json:"recallable_by_sender"`
 	CreatedAt          string              `json:"created_at"`
 }
 
-func toSessionMessageDTO(m model.SessionMessage) SessionMessageDTO {
-	var parentID, senderID, recalledAt *string
+func toSessionMessageDTO(m model.SessionMessage, recallable bool) SessionMessageDTO {
+	var parentID, senderID, resolvedByID, resolvedAt, recalledAt *string
 	if m.ParentMessageID != nil {
 		s := m.ParentMessageID.String()
 		parentID = &s
@@ -347,6 +351,14 @@ func toSessionMessageDTO(m model.SessionMessage) SessionMessageDTO {
 	if m.SenderID != nil {
 		s := m.SenderID.String()
 		senderID = &s
+	}
+	if m.ResolvedByID != nil {
+		s := m.ResolvedByID.String()
+		resolvedByID = &s
+	}
+	if m.ResolvedAt != nil {
+		s := m.ResolvedAt.UTC().Format(time.RFC3339)
+		resolvedAt = &s
 	}
 	if m.RecalledAt != nil {
 		s := m.RecalledAt.UTC().Format(time.RFC3339)
@@ -365,7 +377,10 @@ func toSessionMessageDTO(m model.SessionMessage) SessionMessageDTO {
 	}
 	content := m.Content
 	if m.RecalledAt != nil {
-		content = "" // PRD §5.4: DB retains original content, API/UI hides recalled text
+		// PRD §5.4: DB retains original content & links, API/UI hides both on recalled messages
+		content = ""
+		links = []string{}
+		recallable = false
 	}
 	return SessionMessageDTO{
 		ID:                 m.ID.String(),
@@ -383,7 +398,11 @@ func toSessionMessageDTO(m model.SessionMessage) SessionMessageDTO {
 		SenderNameSnapshot: m.SenderNameSnapshot,
 		SenderKindSnapshot: string(m.SenderKindSnapshot),
 		SenderRoleSnapshot: string(m.SenderRoleSnapshot),
+		ResolvedByID:       resolvedByID,
+		ResolvedByName:     m.ResolvedByNameSnapshot,
+		ResolvedAt:         resolvedAt,
 		RecalledAt:         recalledAt,
+		RecallableBySender: recallable,
 		CreatedAt:          m.CreatedAt.UTC().Format(time.RFC3339),
 	}
 }

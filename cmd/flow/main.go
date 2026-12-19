@@ -127,6 +127,7 @@ func runServe() error {
 		return fmt.Errorf("load embedded web assets: %w", err)
 	}
 	srvHandler := httpapi.NewServer(svc, cfg, webFS)
+	defer srvHandler.Close()
 
 	httpSrv := &http.Server{
 		Addr:              cfg.ListenAddr,

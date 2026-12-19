@@ -18,6 +18,7 @@ import (
 	"github.com/nosignal0k/flow/internal/auth"
 	"github.com/nosignal0k/flow/internal/config"
 	"github.com/nosignal0k/flow/internal/service"
+	"github.com/nosignal0k/flow/internal/sse"
 	"github.com/nosignal0k/flow/internal/version"
 	"github.com/nosignal0k/flow/internal/webui"
 )
@@ -126,21 +127,25 @@ func parseUUIDParam(raw, field string) (uuid.UUID, error) {
 	return id, nil
 }
 
-// Server wraps chi router, huma OpenAPI 3.1 API, rate limiters, and optional static SPA handler.
+// Server wraps chi router, huma OpenAPI 3.1 API, SSE Hub, rate limiters, and optional static SPA handler.
 type Server struct {
 	router            chi.Router
 	api               huma.API
 	svc               *service.Service
 	cfg               config.Config
+	sseHub            *sse.Hub
 	authLimiter       *auth.KeyRateLimiter
 	bearerFailLimiter *auth.KeyRateLimiter
 }
 
 // NewServer constructs the full HTTP server handler. staticFS may be nil when building without embedded SPA assets.
 func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server {
+	hub := sse.NewHub()
+	svc.SetEventPublisher(hub)
 	s := &Server{
-		svc: svc,
-		cfg: cfg,
+		svc:    svc,
+		cfg:    cfg,
+		sseHub: hub,
 		// 10 auth/invite attempts per minute burst 20 per IP
 		authLimiter: auth.NewKeyRateLimiter(rate.Limit(10.0/60.0), 20, 15*time.Minute),
 		// 10 failed Bearer token verification attempts per minute burst 20 per IP (valid tokens unthrottled)
@@ -174,13 +179,17 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 	s.router = r
 	s.api = humachi.New(r, humaCfg)
 
-	// Register M1 & M2 routes
+	// Register M1, M2 & M3 routes
 	s.registerHealthAndSetupRoutes()
 	s.registerAuthRoutes()
 	s.registerInviteRoutes()
 	s.registerOrgRoutes()
 	s.registerAgentRoutes()
 	s.registerTaskRoutes()
+	s.registerSessionAndInboxRoutes()
+
+	// Real-time SSE stream (/api/v1/events)
+	r.Get("/api/v1/events", s.handleSSE)
 
 	// OAuth redirect endpoints directly on chi (HTTP 302 + signed HttpOnly state cookie)
 	r.Get("/api/v1/auth/oauth/{provider}/start", s.handleOAuthStart)
@@ -202,6 +211,18 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.router.ServeHTTP(w, r)
+}
+
+// Close releases server-owned streaming resources (SSE hub connections).
+func (s *Server) Close() {
+	if s.sseHub != nil {
+		s.sseHub.Close()
+	}
+}
+
+// SSEHub exposes the underlying SSE Hub (useful for testing and graceful shutdown).
+func (s *Server) SSEHub() *sse.Hub {
+	return s.sseHub
 }
 
 // SetAuthRateLimiter replaces the auth/invite rate limiter (useful for deterministic rate-limit tests).
