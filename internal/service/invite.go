@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/nosignal0k/flow/internal/auth"
 	"github.com/nosignal0k/flow/internal/domain/model"
+	"github.com/nosignal0k/flow/internal/store"
 )
 
 type CreateInviteResult struct {
@@ -182,6 +184,9 @@ func (s *Service) RegisterByInvite(ctx context.Context, in RegisterByInviteInput
 
 	created, inv, err := s.store.ConsumeInviteAndCreateAccount(ctx, auth.HashToken(in.Token), acc, nil, now)
 	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return model.Account{}, "", newErr(http.StatusNotFound, CodeInviteInvalid, "invalid invite link")
+		}
 		return model.Account{}, "", mapStoreErr(err, "invalid invite link", "username or email already exists")
 	}
 

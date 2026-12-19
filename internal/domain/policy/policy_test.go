@@ -395,13 +395,19 @@ func TestCardPermissionMatrixHumanAndAgentParity(t *testing.T) {
 		}
 	}
 
-	// 3. Once started / start_locked, NOBODY (not even Creator) can change planned_start_date!
+	// 3. Once started / start_locked, NOBODY (not even Creator) can change planned_start_date,
+	//    while Observers consistently receive ErrForbidden regardless of task status.
 	creatorLocked := creatorLater
 	creatorLocked.TaskStatus = model.TaskStatusInProgress
 	creatorLocked.StartLocked = true
 	creatorLocked.NewPlannedStart = &earlierStart
 	if err := eng.AuthorizeCardAction(creatorLocked, ActionEditPlannedStartDate); !errors.Is(err, ErrStartDateLocked) {
 		t.Fatalf("creator editing locked start date must fail with ErrStartDateLocked, got %v", err)
+	}
+	observerLocked := creatorLocked
+	observerLocked.Roles = CardRoleSet{Observer: true}
+	if err := eng.AuthorizeCardAction(observerLocked, ActionEditPlannedStartDate); !errors.Is(err, ErrForbidden) {
+		t.Fatalf("observer editing locked start date must fail with ErrForbidden, got %v", err)
 	}
 
 	// 4. Disabled account is always denied even if Creator/Global Admin

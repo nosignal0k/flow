@@ -38,6 +38,8 @@ func TestEmbeddedMigrationsContainAllRequiredSchemaObjects(t *testing.T) {
 		"CREATE TABLE webhooks",
 		"CREATE TABLE webhook_deliveries",
 		"CREATE TABLE security_audit_logs",
+		"idx_accounts_username_lower",
+		"idx_accounts_email_lower",
 		"idx_tasks_title_trgm",
 		"idx_inbox_pending_recipient",
 		"idx_webhook_deliveries_due",

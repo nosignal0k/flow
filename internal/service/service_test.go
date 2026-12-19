@@ -178,13 +178,56 @@ func TestSetupAuthInvitesAndStrictNoAutoMergeSSO(t *testing.T) {
 		Provider:    model.OAuthProviderGoogle,
 		Mode:        "invite",
 		InviteToken: invRes.Token,
+		RedirectTo:  "/tasks",
 	}, nil)
 	if err != nil {
 		t.Fatalf("StartOAuth invite failed: %v", err)
 	}
 	invCB := svc.HandleOAuthCallback(ctx, model.OAuthProviderGoogle, "code4", extractQueryParam(t, invStart.AuthURL, "state"), invStart.StateCookie, nil, meta)
-	if invCB.SessionToken == "" || invCB.RedirectURL != "/" {
-		t.Fatalf("OAuth invite registration failed: %+v", invCB)
+	if invCB.SessionToken == "" || invCB.RedirectURL != "/tasks" {
+		t.Fatalf("OAuth invite registration failed or ignored redirect_to: %+v", invCB)
+	}
+
+	// Unknown invite token on RegisterByInvite must return 404 INVITE_INVALID (matching ValidateInvite)
+	_, _, err = svc.RegisterByInvite(ctx, service.RegisterByInviteInput{
+		Token:       "flow_inv_does_not_exist",
+		Username:    "ghost",
+		DisplayName: "Ghost",
+		Password:    "StrongPass123!",
+	}, meta)
+	assertAppErrCode(t, err, http.StatusNotFound, service.CodeInviteInvalid)
+
+	// Case-insensitive username and email uniqueness collisions must return 409 CONFLICT
+	invCase, err := svc.CreateInvite(ctx, adminPrincipal, "Case collision check", nil, meta)
+	if err != nil {
+		t.Fatalf("CreateInvite case check: %v", err)
+	}
+	_, _, err = svc.RegisterByInvite(ctx, service.RegisterByInviteInput{
+		Token:       invCase.Token,
+		Username:    "Admin", // collides case-insensitively with "admin"
+		DisplayName: "Upper Admin",
+		Password:    "StrongPass123!",
+	}, meta)
+	assertAppErrCode(t, err, http.StatusConflict, service.CodeConflict)
+
+	upperAdminEmail := "ADMIN@EXAMPLE.COM"
+	_, _, err = svc.RegisterByInvite(ctx, service.RegisterByInviteInput{
+		Token:       invCase.Token,
+		Username:    "other_user",
+		DisplayName: "Other User",
+		Email:       &upperAdminEmail, // collides case-insensitively with "admin@example.com"
+		Password:    "StrongPass123!",
+	}, meta)
+	assertAppErrCode(t, err, http.StatusConflict, service.CodeConflict)
+
+	// Provider ?error=... callback preserves mode-specific redirect target when state cookie is valid
+	bindErrRes := svc.HandleOAuthProviderError(ctx, model.OAuthProviderGoogle, bindStart.StateCookie, "access_denied", meta)
+	if bindErrRes.RedirectURL != "/settings?oauth=oauth_failed" {
+		t.Fatalf("expected bind provider error redirect /settings?oauth=oauth_failed, got %q", bindErrRes.RedirectURL)
+	}
+	invErrRes := svc.HandleOAuthProviderError(ctx, model.OAuthProviderGoogle, invStart.StateCookie, "access_denied", meta)
+	if invErrRes.RedirectURL != "/invite/"+invRes.Token+"?error=oauth_failed" {
+		t.Fatalf("expected invite provider error redirect, got %q", invErrRes.RedirectURL)
 	}
 
 	// Invite is now consumed -> validate returns 410 INVITE_USED

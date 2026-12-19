@@ -128,11 +128,12 @@ func parseUUIDParam(raw, field string) (uuid.UUID, error) {
 
 // Server wraps chi router, huma OpenAPI 3.1 API, rate limiters, and optional static SPA handler.
 type Server struct {
-	router      chi.Router
-	api         huma.API
-	svc         *service.Service
-	cfg         config.Config
-	authLimiter *auth.KeyRateLimiter
+	router            chi.Router
+	api               huma.API
+	svc               *service.Service
+	cfg               config.Config
+	authLimiter       *auth.KeyRateLimiter
+	bearerFailLimiter *auth.KeyRateLimiter
 }
 
 // NewServer constructs the full HTTP server handler. staticFS may be nil when building without embedded SPA assets.
@@ -142,6 +143,8 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 		cfg: cfg,
 		// 10 auth/invite attempts per minute burst 20 per IP
 		authLimiter: auth.NewKeyRateLimiter(rate.Limit(10.0/60.0), 20, 15*time.Minute),
+		// 10 failed Bearer token verification attempts per minute burst 20 per IP (valid tokens unthrottled)
+		bearerFailLimiter: auth.NewKeyRateLimiter(rate.Limit(10.0/60.0), 20, 15*time.Minute),
 	}
 
 	r := chi.NewRouter()
@@ -203,6 +206,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // SetAuthRateLimiter replaces the auth/invite rate limiter (useful for deterministic rate-limit tests).
 func (s *Server) SetAuthRateLimiter(l *auth.KeyRateLimiter) {
 	s.authLimiter = l
+}
+
+// SetBearerFailRateLimiter replaces the failed-Bearer-auth rate limiter (useful for deterministic tests).
+func (s *Server) SetBearerFailRateLimiter(l *auth.KeyRateLimiter) {
+	s.bearerFailLimiter = l
 }
 
 func (s *Server) checkRateLimit(ctx context.Context) error {

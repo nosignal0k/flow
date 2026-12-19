@@ -273,6 +273,8 @@ CREATE TABLE security_audit_logs (
 );
 
 -- Performance & lookup indexes
+CREATE UNIQUE INDEX idx_accounts_username_lower ON accounts (LOWER(username));
+CREATE UNIQUE INDEX idx_accounts_email_lower ON accounts (LOWER(email)) WHERE email IS NOT NULL;
 CREATE INDEX idx_accounts_agent_owner ON accounts (agent_owner_id) WHERE agent_owner_id IS NOT NULL;
 CREATE INDEX idx_oauth_identities_account ON oauth_identities (account_id);
 CREATE INDEX idx_web_sessions_account ON web_sessions (account_id) WHERE revoked_at IS NULL;

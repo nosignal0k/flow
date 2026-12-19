@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -149,15 +151,23 @@ func runServe() error {
 	}
 }
 
-func runHealthcheck() error {
-	addr := os.Getenv("FLOW_LISTEN_ADDR")
+func healthcheckURL(listenAddr string) string {
+	addr := strings.TrimSpace(listenAddr)
 	if addr == "" {
 		addr = "127.0.0.1:8080"
 	}
-	if addr[0] == ':' {
-		addr = "127.0.0.1" + addr
+	host, port, err := net.SplitHostPort(addr)
+	if err == nil {
+		if host == "" || host == "0.0.0.0" || host == "::" {
+			host = "127.0.0.1"
+		}
+		addr = net.JoinHostPort(host, port)
 	}
-	url := fmt.Sprintf("http://%s/api/v1/health", addr)
+	return fmt.Sprintf("http://%s/api/v1/health", addr)
+}
+
+func runHealthcheck() error {
+	url := healthcheckURL(os.Getenv("FLOW_LISTEN_ADDR"))
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get(url)
 	if err != nil {

@@ -312,6 +312,18 @@ func (s *Service) StartOAuth(ctx context.Context, in OAuthStartInput, caller *Pr
 	}, nil
 }
 
+// HandleOAuthProviderError handles an IdP callback containing an ?error=... parameter,
+// preserving mode-appropriate redirect targets when the signed state cookie is valid.
+func (s *Service) HandleOAuthProviderError(ctx context.Context, provider model.OAuthProvider, stateCookieVal, providerErr string, meta RequestMeta) OAuthCallbackResult {
+	s.audit(ctx, nil, "auth.oauth_provider_error", "oauth", string(provider), meta, map[string]any{
+		"error": providerErr,
+	})
+	if payload, err := s.oauth.DecodeState(stateCookieVal, s.now()); err == nil && payload.Provider == provider {
+		return OAuthCallbackResult{RedirectURL: oauthErrorRedirect(payload, "oauth_failed")}
+	}
+	return OAuthCallbackResult{RedirectURL: "/login?error=oauth_failed"}
+}
+
 // HandleOAuthCallback validates state/PKCE/nonce and processes login, bind, or invite registration.
 // SECURITY INVARIANT (No-Auto-Merge): NEVER looks up or links existing accounts by email!
 func (s *Service) HandleOAuthCallback(ctx context.Context, provider model.OAuthProvider, code, stateParam, stateCookieVal string, caller *Principal, meta RequestMeta) OAuthCallbackResult {
@@ -464,7 +476,7 @@ func (s *Service) HandleOAuthCallback(ctx context.Context, provider model.OAuthP
 			"username": created.Username,
 		})
 		return OAuthCallbackResult{
-			RedirectURL:  "/",
+			RedirectURL:  sanitizeRedirectPath(payload.RedirectTo),
 			SessionToken: sessToken,
 		}
 

@@ -426,7 +426,67 @@ func TestEndToEndM1AuthCSRFBearerAndOrgAPI(t *testing.T) {
 		t.Fatalf("expected no-auto-merge redirect /login?error=oauth_not_linked, got %d loc=%s", cbRec.Code, cbRec.Header().Get("Location"))
 	}
 
-	// 7. Rate limiting on login
+	// 7. Failed Bearer token auth is rate-limited per IP (429 RATE_LIMITED) while valid Bearer tokens stay unthrottled!
+	srv.SetBearerFailRateLimiter(auth.NewKeyRateLimiter(rate.Every(time.Hour), 2, time.Minute))
+	for i := 0; i < 2; i++ {
+		r := doJSON(t, srv, http.MethodGet, "/api/v1/auth/me", nil, func(req *http.Request) {
+			req.Header.Set("Authorization", "Bearer flow_agt_invalid_attempt")
+		})
+		if r.Code != http.StatusUnauthorized {
+			t.Fatalf("invalid bearer attempt %d expected 401, got %d", i+1, r.Code)
+		}
+	}
+	rlBearer := doJSON(t, srv, http.MethodGet, "/api/v1/auth/me", nil, func(req *http.Request) {
+		req.Header.Set("Authorization", "Bearer flow_agt_invalid_attempt")
+	})
+	if rlBearer.Code != http.StatusTooManyRequests || !strings.Contains(rlBearer.Body.String(), `"RATE_LIMITED"`) {
+		t.Fatalf("expected 429 RATE_LIMITED on failed bearer burst, got %d: %s", rlBearer.Code, rlBearer.Body.String())
+	}
+	// Issue a fresh valid Agent token and confirm same IP is NOT throttled for valid Bearer auth!
+	freshTokRec := doJSON(t, srv, http.MethodPost, "/api/v1/agents/"+agentResp.Agent.ID+"/tokens", map[string]any{
+		"name": "ValidAfterFailBurst",
+	}, withCookieAndCSRF(adminCookie))
+	if freshTokRec.Code != http.StatusCreated {
+		t.Fatalf("create fresh agent token failed: %d %s", freshTokRec.Code, freshTokRec.Body.String())
+	}
+	var freshTok struct {
+		Token string `json:"token"`
+	}
+	_ = json.Unmarshal(freshTokRec.Body.Bytes(), &freshTok)
+	validBearerRec := doJSON(t, srv, http.MethodGet, "/api/v1/auth/me", nil, func(req *http.Request) {
+		req.Header.Set("Authorization", "Bearer "+freshTok.Token)
+	})
+	if validBearerRec.Code != http.StatusOK {
+		t.Fatalf("valid bearer token must stay unthrottled, got %d: %s", validBearerRec.Code, validBearerRec.Body.String())
+	}
+
+	// Unknown invite on register-by-invite returns 404 INVITE_INVALID
+	badInvRec := doJSON(t, srv, http.MethodPost, "/api/v1/auth/register-by-invite", map[string]any{
+		"token":        "flow_inv_unknown",
+		"username":     "nobody",
+		"display_name": "Nobody",
+		"password":     "StrongPass123!",
+	})
+	if badInvRec.Code != http.StatusNotFound || !strings.Contains(badInvRec.Body.String(), `"INVITE_INVALID"`) {
+		t.Fatalf("unknown invite register expected 404 INVITE_INVALID, got %d: %s", badInvRec.Code, badInvRec.Body.String())
+	}
+
+	// OAuth IdP ?error=access_denied during mode=bind redirects to /settings?oauth=oauth_failed
+	bindStartRec := doJSON(t, srv, http.MethodGet, "/api/v1/auth/oauth/github/start?mode=bind", nil, func(req *http.Request) {
+		req.AddCookie(adminCookie)
+	})
+	if bindStartRec.Code != http.StatusFound {
+		t.Fatalf("oauth bind start expected 302, got %d", bindStartRec.Code)
+	}
+	bindStateCookie := findCookie(t, bindStartRec, auth.OAuthStateCookieName)
+	bindErrRec := doJSON(t, srv, http.MethodGet, "/api/v1/auth/oauth/github/callback?error=access_denied", nil, func(req *http.Request) {
+		req.AddCookie(bindStateCookie)
+	})
+	if bindErrRec.Code != http.StatusFound || bindErrRec.Header().Get("Location") != "/settings?oauth=oauth_failed" {
+		t.Fatalf("expected bind error redirect /settings?oauth=oauth_failed, got %d loc=%s", bindErrRec.Code, bindErrRec.Header().Get("Location"))
+	}
+
+	// 8. Rate limiting on login
 	srv.SetAuthRateLimiter(auth.NewKeyRateLimiter(rate.Every(time.Hour), 2, time.Minute))
 	for i := 0; i < 2; i++ {
 		r := doJSON(t, srv, http.MethodPost, "/api/v1/auth/login", map[string]any{"identifier": "root", "password": "wrong"})

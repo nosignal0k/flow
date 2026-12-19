@@ -397,19 +397,19 @@ func (p *PolicyEngine) AuthorizeCardAction(ctx CardContext, action CardAction) e
 		return ErrForbidden
 
 	case ActionEditPlannedStartDate:
+		if !r.Creator && !r.Owner && !r.Participant {
+			return ErrForbidden
+		}
 		if ctx.StartLocked || ctx.TaskStatus != model.TaskStatusUnstarted {
 			return ErrStartDateLocked
 		}
 		if r.Creator {
 			return nil
 		}
-		if r.Owner || r.Participant {
-			if ctx.NewPlannedStart == nil || !ctx.NewPlannedStart.Before(ctx.CurrentPlannedStart) {
-				return ErrStartDateAdvanceOnly
-			}
-			return nil
+		if ctx.NewPlannedStart == nil || !ctx.NewPlannedStart.Before(ctx.CurrentPlannedStart) {
+			return ErrStartDateAdvanceOnly
 		}
-		return ErrForbidden
+		return nil
 
 	case ActionManageChecklist,
 		ActionEditCustomFields,

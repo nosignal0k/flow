@@ -123,12 +123,22 @@ func (s *Server) authAndCSRFMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := r.Context()
 
-		// 1. Bearer token takes precedence and is exempt from cookie CSRF checks
+		// 1. Bearer token takes precedence and is exempt from cookie CSRF checks.
+		// Valid tokens are never throttled; failed Bearer verification attempts are rate-limited per IP (§7.4).
 		authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
 		if len(authHeader) > 7 && strings.EqualFold(authHeader[:7], "Bearer ") {
 			raw := strings.TrimSpace(authHeader[7:])
 			p, err := s.svc.AuthenticateBearer(ctx, raw)
 			if err != nil {
+				key := metaFromCtx(ctx).IPAddress
+				if key == "" {
+					key = r.RemoteAddr
+				}
+				if s.bearerFailLimiter != nil && !s.bearerFailLimiter.Allow(key) {
+					w.Header().Set("Retry-After", "60")
+					writeProblem(w, http.StatusTooManyRequests, service.CodeRateLimited, "too many failed token authentication attempts; please retry shortly")
+					return
+				}
 				writeProblem(w, http.StatusUnauthorized, service.CodeUnauthorized, "invalid or expired bearer token")
 				return
 			}

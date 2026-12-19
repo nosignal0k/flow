@@ -378,8 +378,9 @@ func (s *Server) handleOAuthCallback(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   -1,
 	})
 
-	if r.URL.Query().Get("error") != "" {
-		http.Redirect(w, r, "/login?error=oauth_failed", http.StatusFound)
+	if providerErr := r.URL.Query().Get("error"); providerErr != "" {
+		res := s.svc.HandleOAuthProviderError(r.Context(), provider, stateCookieVal, providerErr, metaFromCtx(r.Context()))
+		http.Redirect(w, r, res.RedirectURL, http.StatusFound)
 		return
 	}
 
