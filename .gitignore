@@ -1,0 +1,25 @@
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+*.swo
+
+# Node / Frontend
+node_modules/
+web/node_modules/
+web/dist/
+
+# Go build artifacts & binaries
+bin/
+/flow
+*.out
+coverage*
+*.test
+
+# Runtime / Local state
+.env
+.env.local
+data/
+*.log
+tmp/
