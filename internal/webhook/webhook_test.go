@@ -58,11 +58,17 @@ func TestSSRFBlockedIPsAndURLValidation(t *testing.T) {
 		"fc00::1",                // IPv6 ULA
 		"100.64.0.1",             // CGNAT / Tailscale
 		"0.0.0.0",                // Unspecified
+		"0.0.0.1",                // 0.0.0.0/8 ("this network")
 		"::",                     // Unspecified v6
 		"224.0.0.1",              // Multicast
+		"::ffff:0.0.0.1",         // IPv4-mapped 0.0.0.0/8
 		"::ffff:127.0.0.1",       // IPv4-mapped loopback
 		"::ffff:169.254.169.254", // IPv4-mapped metadata!
 		"::ffff:10.0.0.5",        // IPv4-mapped RFC1918
+		"::127.0.0.1",            // Deprecated IPv4-compatible IPv6 (::/96)
+		"2002:7f00:0001::",       // 6to4 embedded loopback (2002::/16)
+		"2001::1",                // Teredo (2001::/32)
+		"64:ff9b:1::1",           // NAT64 local-use (64:ff9b:1::/48)
 	}
 	for _, raw := range blocked {
 		addr := netip.MustParseAddr(raw)
@@ -86,13 +92,23 @@ func TestSSRFBlockedIPsAndURLValidation(t *testing.T) {
 
 	// URL validation with allowPrivate=false
 	for _, bad := range []string{
-		"http://example.com/hook",         // HTTP blocked by default
-		"https://localhost/hook",          // localhost blocked
-		"https://127.0.0.1/hook",          // loopback blocked
-		"https://169.254.169.254/latest",  // metadata blocked
-		"https://[::ffff:127.0.0.1]/hook", // IPv4-mapped loopback blocked
-		"https://user:pass@example.com/h", // userinfo blocked
-		"ftp://example.com/hook",          // non-http scheme blocked
+		"http://example.com/hook",                // HTTP blocked by default
+		"https://localhost/hook",                 // localhost blocked
+		"https://localhost./hook",                // trailing-dot FQDN localhost blocked
+		"https://sub.localhost./hook",            // trailing-dot .localhost blocked
+		"https://foo.local./hook",                // trailing-dot .local blocked
+		"https://metadata.google.internal./hook", // trailing-dot .internal blocked
+		"https://.../hook",                       // empty after trailing-dot normalization
+		"https://127.0.0.1/hook",                 // loopback blocked
+		"https://0.0.0.1/hook",                   // 0.0.0.0/8 blocked
+		"https://169.254.169.254/latest",         // metadata blocked
+		"https://[::ffff:0.0.0.1]/hook",          // IPv4-mapped 0.0.0.0/8 blocked
+		"https://[::ffff:127.0.0.1]/hook",        // IPv4-mapped loopback blocked
+		"https://[::127.0.0.1]/hook",             // IPv4-compatible IPv6 blocked
+		"https://[2002:7f00:0001::]/hook",        // 6to4 embedded loopback blocked
+		"https://[2001::1]/hook",                 // Teredo blocked
+		"https://user:pass@example.com/h",        // userinfo blocked
+		"ftp://example.com/hook",                 // non-http scheme blocked
 	} {
 		if _, err := ValidateURL(bad, false); err == nil {
 			t.Errorf("ValidateURL(%q, allowPrivate=false) expected error, got nil", bad)

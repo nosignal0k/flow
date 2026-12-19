@@ -18,6 +18,7 @@ var (
 )
 
 var blockedExtraPrefixes = []netip.Prefix{
+	netip.MustParsePrefix("0.0.0.0/8"),       // "This network" (RFC 1122; e.g. 0.0.0.1 / ::ffff:0.0.0.1)
 	netip.MustParsePrefix("100.64.0.0/10"),   // CGNAT (RFC 6598 / Tailscale)
 	netip.MustParsePrefix("192.0.0.0/24"),    // IETF Protocol Assignments
 	netip.MustParsePrefix("192.0.2.0/24"),    // TEST-NET-1
@@ -25,9 +26,13 @@ var blockedExtraPrefixes = []netip.Prefix{
 	netip.MustParsePrefix("198.51.100.0/24"), // TEST-NET-2
 	netip.MustParsePrefix("203.0.113.0/24"),  // TEST-NET-3
 	netip.MustParsePrefix("240.0.0.0/4"),     // Reserved / Broadcast
+	netip.MustParsePrefix("::/96"),           // Deprecated IPv4-compatible IPv6 (e.g. ::127.0.0.1)
 	netip.MustParsePrefix("100::/64"),        // IPv6 discard
+	netip.MustParsePrefix("2001::/32"),       // Teredo tunneling
 	netip.MustParsePrefix("2001:db8::/32"),   // IPv6 documentation
+	netip.MustParsePrefix("2002::/16"),       // 6to4 tunneling (e.g. 2002:7f00:0001::)
 	netip.MustParsePrefix("64:ff9b::/96"),    // NAT64 well-known prefix
+	netip.MustParsePrefix("64:ff9b:1::/48"),  // NAT64 local-use prefix (RFC 8215)
 }
 
 // Resolver abstracts DNS resolution for testing DNS-rebinding defenses deterministically.
@@ -96,16 +101,17 @@ func ValidateURL(rawURL string, allowPrivate bool) (*url.URL, error) {
 	}
 
 	host := strings.ToLower(strings.TrimSpace(u.Hostname()))
-	if host == "" {
+	trimmedHost := strings.TrimRight(host, ".")
+	if trimmedHost == "" {
 		return nil, fmt.Errorf("%w: missing host", ErrBlockedURL)
 	}
 
 	if !allowPrivate {
-		if host == "localhost" || strings.HasSuffix(host, ".localhost") ||
-			strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") {
+		if trimmedHost == "localhost" || strings.HasSuffix(trimmedHost, ".localhost") ||
+			strings.HasSuffix(trimmedHost, ".local") || strings.HasSuffix(trimmedHost, ".internal") {
 			return nil, fmt.Errorf("%w: local/internal host %q is blocked", ErrBlockedURL, host)
 		}
-		if addr, err := netip.ParseAddr(host); err == nil {
+		if addr, err := netip.ParseAddr(trimmedHost); err == nil {
 			if IsBlockedIP(addr) {
 				return nil, fmt.Errorf("%w: private or non-public IP %q is blocked", ErrBlockedURL, host)
 			}
