@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -22,9 +21,6 @@ import (
 	"github.com/nosignal0k/flow/internal/store/pgstore"
 	"github.com/nosignal0k/flow/internal/version"
 )
-
-// embeddedWebFS can be wired to web.DistFS() via a build-tagged init file when frontend assets are embedded.
-var embeddedWebFS fs.FS
 
 func main() {
 	if len(os.Args) < 2 {
@@ -120,7 +116,11 @@ func runServe() error {
 	st := pgstore.New(pool)
 	oauthMgr := auth.NewOAuthManager(cfg)
 	svc := service.New(st, cfg, oauthMgr)
-	srvHandler := httpapi.NewServer(svc, cfg, embeddedWebFS)
+	webFS, err := loadEmbeddedWebFS()
+	if err != nil {
+		return fmt.Errorf("load embedded web assets: %w", err)
+	}
+	srvHandler := httpapi.NewServer(svc, cfg, webFS)
 
 	httpSrv := &http.Server{
 		Addr:              cfg.ListenAddr,
