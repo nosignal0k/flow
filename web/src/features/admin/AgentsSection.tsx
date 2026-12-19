@@ -6,17 +6,24 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/endpoints';
 import { formatApiError } from '@/api/errors';
 import { queryKeys } from '@/api/queries';
-import type { AgentDTO } from '@/api/types';
+import type { AgentDTO, AuthMeResponse } from '@/api/types';
 import { Alert } from '@/components/ui/Alert';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog, Dialog } from '@/components/ui/Dialog';
 import { Field, Input } from '@/components/ui/Input';
 
-export function AgentsSection() {
+interface AgentsSectionProps {
+  me: AuthMeResponse;
+}
+
+export function AgentsSection({ me }: AgentsSectionProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+
+  const canManageTeam = (teamId: string) =>
+    me.account.is_global_admin || me.admin_team_ids.includes(teamId);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editAgent, setEditAgent] = useState<AgentDTO | null>(null);
@@ -99,6 +106,8 @@ export function AgentsSection() {
 
   const agents = agentsQuery.data?.agents ?? [];
   const teams = teamsQuery.data?.teams ?? [];
+  const manageableTeams = teams.filter((team) => canManageTeam(team.id));
+  const hasNonAdminTeams = teams.some((team) => !canManageTeam(team.id));
   const teamNameMap = new Map(teams.map((team) => [team.id, team.name]));
 
   // Keep teamsAgent synchronized with latest query data
@@ -296,22 +305,29 @@ export function AgentsSection() {
               <p className="text-[13px] font-medium text-[var(--ink-primary)]">
                 {t('settings.agents.teamsLabel')}
               </p>
-              <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] p-2.5 max-h-40 overflow-y-auto">
-                {teams.map((team) => (
-                  <label
-                    key={team.id}
-                    className="flex items-center gap-2.5 text-[13px] text-[var(--ink-primary)] cursor-pointer py-0.5"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedTeamIds.includes(team.id)}
-                      onChange={() => toggleInitialTeam(team.id)}
-                      className="rounded border-[var(--border-strong)]"
-                    />
-                    <span>{team.name}</span>
-                  </label>
-                ))}
-              </div>
+              {manageableTeams.length > 0 ? (
+                <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] p-2.5 max-h-40 overflow-y-auto">
+                  {manageableTeams.map((team) => (
+                    <label
+                      key={team.id}
+                      className="flex items-center gap-2.5 text-[13px] text-[var(--ink-primary)] cursor-pointer py-0.5"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedTeamIds.includes(team.id)}
+                        onChange={() => toggleInitialTeam(team.id)}
+                        className="rounded border-[var(--border-strong)]"
+                      />
+                      <span>{team.name}</span>
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+              {hasNonAdminTeams && (
+                <p className="text-[12px] text-[var(--ink-muted)]">
+                  {t('settings.agents.teamAdminOnlyHint')}
+                </p>
+              )}
             </div>
           )}
 
@@ -362,6 +378,7 @@ export function AgentsSection() {
       {/* Agent Teams Dialog */}
       {liveTeamsAgent && (
         <AgentTeamsDialog
+          me={me}
           agent={liveTeamsAgent}
           teams={teams}
           open={Boolean(liveTeamsAgent)}
@@ -408,17 +425,22 @@ export function AgentsSection() {
 }
 
 interface AgentTeamsDialogProps {
+  me: AuthMeResponse;
   agent: AgentDTO;
   teams: Array<{ id: string; name: string; timezone: string }>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-function AgentTeamsDialog({ agent, teams, open, onOpenChange }: AgentTeamsDialogProps) {
+function AgentTeamsDialog({ me, agent, teams, open, onOpenChange }: AgentTeamsDialogProps) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [pendingTeamId, setPendingTeamId] = useState<string | null>(null);
+
+  const canManageTeam = (teamId: string) =>
+    me.account.is_global_admin || me.admin_team_ids.includes(teamId);
+  const hasReadOnlyTeams = teams.some((team) => !canManageTeam(team.id));
 
   const addMutation = useMutation({
     mutationFn: (teamId: string) => api.addTeamMember(teamId, agent.id),
@@ -458,6 +480,7 @@ function AgentTeamsDialog({ agent, teams, open, onOpenChange }: AgentTeamsDialog
     >
       <div className="space-y-4">
         {errorMsg && <Alert tone="error">{errorMsg}</Alert>}
+        {hasReadOnlyTeams && <Alert tone="info">{t('settings.agents.teamAdminOnlyHint')}</Alert>}
 
         {teams.length === 0 ? (
           <p className="text-[13px] text-[var(--ink-muted)]">{t('admin.teams.empty')}</p>
@@ -466,6 +489,7 @@ function AgentTeamsDialog({ agent, teams, open, onOpenChange }: AgentTeamsDialog
             {teams.map((team) => {
               const inTeam = memberTeamIds.has(team.id);
               const busy = pendingTeamId === team.id;
+              const editable = canManageTeam(team.id);
               return (
                 <div
                   key={team.id}
@@ -479,7 +503,13 @@ function AgentTeamsDialog({ agent, teams, open, onOpenChange }: AgentTeamsDialog
                       {team.timezone}
                     </p>
                   </div>
-                  {inTeam ? (
+                  {!editable ? (
+                    <Badge tone={inTeam ? 'success' : 'neutral'}>
+                      {inTeam
+                        ? t('settings.agents.memberBadge')
+                        : t('settings.agents.notInTeamBadge')}
+                    </Badge>
+                  ) : inTeam ? (
                     <Button
                       variant="danger-subtle"
                       size="sm"

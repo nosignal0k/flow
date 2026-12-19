@@ -133,6 +133,7 @@ const enUS = {
     oauthErrorTitle: 'Sign-in could not be completed',
     oauthFailed: 'Authentication with the identity provider failed. Please try again.',
     oauthConflict: 'This external identity is already linked to another flow account.',
+    usernameConflict: 'That username is already taken. Choose a different username and try again.',
     oauthNotLinked:
       'This identity is not linked to an existing flow account. Ask a Global Admin for a one-time invite link, or sign in and link the provider in Settings.',
     lastAuthMethod:
@@ -360,6 +361,9 @@ const enUS = {
       manageTeams: 'Teams',
       addToTeam: 'Add to team',
       removeFromTeam: 'Remove from team',
+      teamAdminOnlyHint: 'Only a Team Admin or Global Admin can add or remove Agents in a team.',
+      memberBadge: 'Member',
+      notInTeamBadge: 'Not a member',
       disableButton: 'Disable globally',
       disableConfirm:
         'Globally disable Agent {{name}}? All its API tokens and team access will stop immediately.',

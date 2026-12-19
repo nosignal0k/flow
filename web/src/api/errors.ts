@@ -56,9 +56,15 @@ export function formatOAuthQueryError(code: string, t: TFunction): string {
     case 'oauth_not_linked':
       return t('auth.oauthNotLinked');
     case 'oauth_conflict':
+    case 'conflict':
       return t('auth.oauthConflict');
     case 'oauth_failed':
+    case 'error':
       return t('auth.oauthFailed');
+    case 'account_disabled':
+      return t('auth.accountDisabled');
+    case 'username_conflict':
+      return t('auth.usernameConflict');
     case 'invite_used':
       return t('invite.invalidReasonUsed');
     case 'invite_expired':

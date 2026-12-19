@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiRequest, buildOAuthStartUrl } from '@/api/client';
+import { formatOAuthQueryError } from '@/api/errors';
+import i18n from '@/i18n';
 
 describe('apiRequest and CSRF handling', () => {
   afterEach(() => {
@@ -67,5 +69,19 @@ describe('apiRequest and CSRF handling', () => {
     expect(url).toBe(
       '/api/v1/auth/oauth/github/start?mode=invite&invite_token=abc123&redirect_to=%2Finbox',
     );
+  });
+
+  it('localizes OAuth callback query error codes in en-US and zh-CN', async () => {
+    await i18n.changeLanguage('en-US');
+    expect(formatOAuthQueryError('conflict', i18n.t)).toMatch(/already linked/i);
+    expect(formatOAuthQueryError('oauth_failed', i18n.t)).toMatch(/identity provider failed/i);
+    expect(formatOAuthQueryError('account_disabled', i18n.t)).toMatch(/disabled/i);
+    expect(formatOAuthQueryError('username_conflict', i18n.t)).toMatch(/username is already taken/i);
+    expect(formatOAuthQueryError('oauth_not_linked', i18n.t)).toMatch(/not linked/i);
+
+    await i18n.changeLanguage('zh-CN');
+    expect(formatOAuthQueryError('conflict', i18n.t)).toContain('已绑定');
+    expect(formatOAuthQueryError('account_disabled', i18n.t)).toContain('已被停用');
+    expect(formatOAuthQueryError('username_conflict', i18n.t)).toContain('已被占用');
   });
 });

@@ -170,4 +170,118 @@ describe('AdminPage & SettingsPage role scoping and flows', () => {
       expect(screen.getByText('flow_pat_ab12_full_plaintext_secret')).toBeInTheDocument();
     });
   });
+
+  it('restricts Agent team assignment controls strictly to manageable teams', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/api/v1/agents')) {
+        return new Response(
+          JSON.stringify({
+            agents: [
+              {
+                id: 'agt-1',
+                kind: 'agent',
+                username: 'ci-bot',
+                display_name: 'CI Bot',
+                is_global_admin: false,
+                agent_owner_id: 'acc-2',
+                owner_display_name: 'Team Lead',
+                status: 'active',
+                locale: 'en-US',
+                theme: 'system',
+                created_at: '2026-12-19T00:00:00Z',
+                team_ids: ['team-2'],
+                project_ids: [],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      if (url.includes('/api/v1/teams')) {
+        return new Response(
+          JSON.stringify({
+            teams: [
+              {
+                id: 'team-1',
+                name: 'Managed Team',
+                timezone: 'UTC',
+                admin_account_id: 'acc-2',
+                admin_display_name: 'Team Lead',
+                member_count: 2,
+                project_count: 1,
+                created_at: '2026-12-19T00:00:00Z',
+              },
+              {
+                id: 'team-2',
+                name: 'ReadOnly Team',
+                timezone: 'Asia/Shanghai',
+                admin_account_id: 'acc-99',
+                admin_display_name: 'Other Admin',
+                member_count: 3,
+                project_count: 1,
+                created_at: '2026-12-19T00:00:00Z',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    const teamAdminMe = makeMe({
+      account: { ...makeMe().account, id: 'acc-2', is_global_admin: false },
+      admin_team_ids: ['team-1'],
+    });
+
+    renderRoute('/settings?tab=agents', <SettingsPage me={teamAdminMe} />);
+
+    // Open Create Agent dialog: only Managed Team should be checkable; ReadOnly Team omitted + hint shown
+    fireEvent.click(screen.getByRole('button', { name: 'Create Agent' }));
+    await waitFor(() => {
+      expect(screen.getByLabelText('Managed Team')).toBeInTheDocument();
+    });
+    expect(screen.queryByLabelText('ReadOnly Team')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Only a Team Admin or Global Admin can add or remove Agents/i),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // Open Teams dialog for CI Bot: Managed Team has Add button; ReadOnly Team has read-only Member badge
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Teams' })).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Teams' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Add to team' })).toBeInTheDocument();
+    });
+    expect(screen.queryByRole('button', { name: 'Remove from team' })).not.toBeInTheDocument();
+    expect(screen.getByText('Member')).toBeInTheDocument();
+  });
+
+  it('renders localized OAuth callback error alerts in ProfileSection for conflict and oauth_failed', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ providers: [] }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+
+    const { unmount } = renderRoute('/settings?oauth=conflict', <SettingsPage me={makeMe()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /already linked to another flow account/i,
+    );
+    unmount();
+
+    renderRoute('/settings?oauth=oauth_failed', <SettingsPage me={makeMe()} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      /Authentication with the identity provider failed/i,
+    );
+  });
 });

@@ -131,6 +131,7 @@ const zhCN = {
     oauthErrorTitle: '统一登录未能完成',
     oauthFailed: '第三方身份认证失败，请重试。',
     oauthConflict: '该第三方身份已绑定到其他 flow 账号。',
+    usernameConflict: '该用户名已被占用，请更换用户名后重试。',
     oauthNotLinked:
       '该第三方身份尚未绑定任何 flow 账号。请向全局管理员获取一次性邀请链接注册，或先使用本地账号登录后在设置中绑定。',
     lastAuthMethod: '无法解除唯一的登录方式，请先设置本地密码或绑定其他统一登录。',
@@ -353,6 +354,9 @@ const zhCN = {
       manageTeams: '所属团队',
       addToTeam: '加入团队',
       removeFromTeam: '移出团队',
+      teamAdminOnlyHint: '仅团队管理员或全局管理员可将 Agent 加入或移出团队。',
+      memberBadge: '已加入',
+      notInTeamBadge: '未加入',
       disableButton: '全局停用',
       disableConfirm: '确认全局停用 Agent「{{name}}」？其所有 API Token 与团队访问将立即失效。',
       empty: '你还没有创建任何 Agent。创建一个后即可通过 REST API 或 MCP 接入协作。',

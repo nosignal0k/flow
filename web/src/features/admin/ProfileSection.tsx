@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { buildOAuthStartUrl } from '@/api/client';
 import { api } from '@/api/endpoints';
-import { formatApiError } from '@/api/errors';
+import { formatApiError, formatOAuthQueryError } from '@/api/errors';
 import { queryKeys } from '@/api/queries';
 import type { AuthMeResponse, OAuthIdentityDTO } from '@/api/types';
 import { Alert } from '@/components/ui/Alert';
@@ -146,8 +146,8 @@ export function ProfileSection({ me }: ProfileSectionProps) {
       {oauthQueryStatus === 'bound' && (
         <Alert tone="success">{t('settings.profile.oauthBoundSuccess')}</Alert>
       )}
-      {oauthQueryStatus === 'error' && (
-        <Alert tone="error">{t('settings.profile.oauthBindError')}</Alert>
+      {oauthQueryStatus && oauthQueryStatus !== 'bound' && (
+        <Alert tone="error">{formatOAuthQueryError(oauthQueryStatus, t)}</Alert>
       )}
 
       {/* Account Details */}

@@ -72,7 +72,7 @@ export function SettingsPage({ me }: SettingsPageProps) {
 
       <div className="mx-auto max-w-[1040px] p-4 md:p-6">
         {activeTab === 'profile' && <ProfileSection me={me} />}
-        {activeTab === 'agents' && <AgentsSection />}
+        {activeTab === 'agents' && <AgentsSection me={me} />}
         {activeTab === 'tokens' && <TokensSection me={me} />}
       </div>
     </div>
