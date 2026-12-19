@@ -113,6 +113,15 @@ describe('formatSystemEvent (bilingual)', () => {
       { eventType: 'task.member_added', payload: { target: 'Bob', role: 'participant' } },
       { eventType: 'task.member_removed', payload: { target: 'Bob', role: 'participant' } },
       { eventType: 'task.observer_promoted', payload: { target: 'Carol' } },
+      { eventType: 'task.review_requested', payload: {} },
+      { eventType: 'task.review_approved', payload: { comment: 'Looks good' } },
+      { eventType: 'task.review_rejected', payload: { reason: 'Fix edge case' } },
+      { eventType: 'task.owner_changed', payload: { target: 'Bob', from: 'Alex' } },
+      { eventType: 'task.handover_rejected', payload: { target: 'Bob', reason: 'Busy' } },
+      {
+        eventType: 'task.offboarding_succession',
+        payload: { target: 'Bob', role: 'creator_owner', from: 'Alex' },
+      },
     ];
 
     for (const lng of ['en-US', 'zh-CN'] as const) {

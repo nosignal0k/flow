@@ -18,7 +18,11 @@ import type {
   CreateTaskRequest,
   CreateTeamRequest,
   HealthResponse,
+  InboxItemDTO,
+  InboxSortParam,
   InviteLinkDTO,
+  ListInboxResponse,
+  ListTaskMessagesResponse,
   ListTasksParams,
   ListTasksResponse,
   LoginRequest,
@@ -26,7 +30,11 @@ import type {
   ProjectDTO,
   ProjectMemberDTO,
   RegisterByInviteRequest,
+  ReplyInboxItemResponse,
+  RequestHandoverRequest,
+  RequestReviewRequest,
   SearchTasksResponse,
+  SendSessionMessageRequest,
   SessionMessageDTO,
   SetupInitRequest,
   SetupInitResponse,
@@ -261,8 +269,72 @@ export const api = {
       method: 'POST',
     }),
   listTaskMessages: (taskId: string, params?: { after_seq?: number; limit?: number }) =>
-    apiRequest<{ messages: SessionMessageDTO[] }>(
+    apiRequest<ListTaskMessagesResponse>(
       `/api/v1/tasks/${encodeURIComponent(taskId)}/messages`,
       { query: params },
+    ),
+
+  // Inbox, Live Session, Review & Handover (M3)
+  listInbox: (params?: { sort?: InboxSortParam; team_id?: string; project_id?: string }) =>
+    apiRequest<ListInboxResponse>('/api/v1/inbox', { query: params }),
+  sendSessionMessage: (taskId: string, data: SendSessionMessageRequest) =>
+    apiRequest<{ message: SessionMessageDTO }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/messages`,
+      { method: 'POST', body: data },
+    ),
+  recallMessage: (messageId: string) =>
+    apiRequest<{ message: SessionMessageDTO }>(
+      `/api/v1/messages/${encodeURIComponent(messageId)}/recall`,
+      { method: 'POST' },
+    ),
+  replyInboxItem: (itemId: string, data: { content: string; links?: string[] }) =>
+    apiRequest<ReplyInboxItemResponse>(
+      `/api/v1/inbox/items/${encodeURIComponent(itemId)}/reply`,
+      { method: 'POST', body: data },
+    ),
+  acknowledgeInboxItem: (itemId: string) =>
+    apiRequest<{ item: InboxItemDTO }>(
+      `/api/v1/inbox/items/${encodeURIComponent(itemId)}/acknowledge`,
+      { method: 'POST' },
+    ),
+  approveInboxItem: (itemId: string, comment?: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/inbox/items/${encodeURIComponent(itemId)}/approve`,
+      { method: 'POST', body: comment ? { comment } : {} },
+    ),
+  rejectInboxItem: (itemId: string, reason: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/inbox/items/${encodeURIComponent(itemId)}/reject`,
+      { method: 'POST', body: { reason } },
+    ),
+  acceptHandoverItem: (itemId: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/inbox/items/${encodeURIComponent(itemId)}/accept-handover`,
+      { method: 'POST' },
+    ),
+  rejectHandoverItem: (itemId: string, reason?: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/inbox/items/${encodeURIComponent(itemId)}/reject-handover`,
+      { method: 'POST', body: reason ? { reason } : {} },
+    ),
+  requestTaskReview: (taskId: string, data: RequestReviewRequest) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/request-review`,
+      { method: 'POST', body: data },
+    ),
+  approveTaskReview: (taskId: string, comment?: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/review/approve`,
+      { method: 'POST', body: comment ? { comment } : {} },
+    ),
+  rejectTaskReview: (taskId: string, reason: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/review/reject`,
+      { method: 'POST', body: { reason } },
+    ),
+  requestTaskHandover: (taskId: string, data: RequestHandoverRequest) =>
+    apiRequest<{ task: TaskDetailDTO }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/request-handover`,
+      { method: 'POST', body: data },
     ),
 };

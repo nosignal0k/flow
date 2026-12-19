@@ -28,6 +28,12 @@ export type ApiErrorCode =
   | 'START_DATE_ADVANCE_ONLY'
   | 'TASK_TERMINAL'
   | 'NOT_PROJECT_MEMBER'
+  | 'TASK_PAUSED'
+  | 'RECALL_BLOCKED'
+  | 'INBOX_ITEM_CLOSED'
+  | 'HANDOVER_PENDING'
+  | 'MENTION_NOT_ALLOWED'
+  | 'AGENT_MENTION_RATE_LIMITED'
   | 'NOT_IMPLEMENTED'
   | 'INTERNAL_ERROR';
 
@@ -470,8 +476,75 @@ export interface SessionMessageDTO {
   sender_name_snapshot: string;
   sender_kind_snapshot: SessionSenderKind;
   sender_role_snapshot: SessionSenderRole;
+  resolved_by_id?: string | null;
+  resolved_by_name?: string | null;
+  resolved_at?: string | null;
   recalled_at?: string | null;
+  recallable_by_sender?: boolean;
   created_at: string;
+}
+
+// --- Milestone 3: Inbox, Live Session, Review, Handover & SSE ---
+
+export type InboxActionType = 'reply' | 'acknowledge' | 'review' | 'accept_handover';
+export type InboxItemStatus = 'pending' | 'completed' | 'superseded' | 'recalled' | 'expired';
+export type InboxSortParam = 'ddl' | 'priority';
+
+export interface InboxItemDTO {
+  id: string;
+  task_id: string;
+  message_id: string;
+  recipient_id: string;
+  action_type: InboxActionType;
+  requester_id?: string | null;
+  requester_name_snapshot: string;
+  status: InboxItemStatus;
+  status_reason: string;
+  superseded_by_name?: string | null;
+  created_at: string;
+  resolved_at?: string | null;
+  message: SessionMessageDTO;
+}
+
+export interface InboxSessionDTO {
+  task: TaskSummaryDTO;
+  pending_count: number;
+  earliest_pending_at: string;
+  waiting_on: string[];
+  items: InboxItemDTO[];
+}
+
+export interface ListInboxResponse {
+  sessions: InboxSessionDTO[];
+  total_pending: number;
+}
+
+export interface ListTaskMessagesResponse {
+  messages: SessionMessageDTO[];
+  my_pending_items?: InboxItemDTO[];
+}
+
+export interface SendSessionMessageRequest {
+  content: string;
+  links?: string[];
+  mention_ids?: string[];
+  reply_mode?: 'all' | 'any';
+}
+
+export interface ReplyInboxItemResponse {
+  message: SessionMessageDTO;
+  downgraded_from_race: boolean;
+  resolved_by_name: string | null;
+}
+
+export interface RequestReviewRequest {
+  delivery_summary: string;
+  links?: string[];
+}
+
+export interface RequestHandoverRequest {
+  target_account_id: string;
+  note?: string;
 }
 
 export interface ListTasksParams {
