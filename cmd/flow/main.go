@@ -17,6 +17,7 @@ import (
 	"github.com/nosignal0k/flow/internal/config"
 	"github.com/nosignal0k/flow/internal/db"
 	"github.com/nosignal0k/flow/internal/httpapi"
+	"github.com/nosignal0k/flow/internal/scheduler"
 	"github.com/nosignal0k/flow/internal/service"
 	"github.com/nosignal0k/flow/internal/store/pgstore"
 	"github.com/nosignal0k/flow/internal/version"
@@ -116,6 +117,11 @@ func runServe() error {
 	st := pgstore.New(pool)
 	oauthMgr := auth.NewOAuthManager(cfg)
 	svc := service.New(st, cfg, oauthMgr)
+
+	sched := scheduler.New(svc, time.Minute, slog.Default())
+	sched.Start(ctx)
+	defer sched.Stop()
+
 	webFS, err := loadEmbeddedWebFS()
 	if err != nil {
 		return fmt.Errorf("load embedded web assets: %w", err)

@@ -34,6 +34,45 @@ type AgentRecord struct {
 	ProjectIDs       []uuid.UUID
 }
 
+type TaskMemberRow struct {
+	TaskID    uuid.UUID
+	AccountID uuid.UUID
+	Role      model.CardRole
+	JoinedAt  time.Time
+}
+
+type TaskBundle struct {
+	Task           model.Task
+	Team           model.Team
+	Project        model.Project
+	CreatorName    string
+	OwnerName      string
+	Members        []model.TaskMember
+	Checklist      []model.TaskChecklistItem
+	PauseIntervals []model.TaskPauseInterval
+}
+
+type TaskQueryFilter struct {
+	TeamID    *uuid.UUID
+	ProjectID *uuid.UUID
+	Priority  *model.TaskPriority
+	Status    *model.TaskStatus
+	MemberID  *uuid.UUID
+	SearchQ   string
+}
+
+type StateTransitionParams struct {
+	Task                     model.Task
+	OpenPauseInterval        *model.TaskPauseInterval
+	ClosePauseResumedAt      *time.Time
+	ClosePauseResumedDate    *model.Date
+	ClosePauseResumedBy      *uuid.UUID
+	ExpirePendingInboxReason string
+	Now                      time.Time
+	Messages                 []model.SessionMessage
+	InboxItems               []model.InboxItem
+}
+
 // Store defines the persistence contract implemented by pgstore (PostgreSQL 16) and memstore (tests).
 type Store interface {
 	Ping(ctx context.Context) error
@@ -111,4 +150,20 @@ type Store interface {
 	// Security Audit Logs
 	WriteAuditLog(ctx context.Context, entry model.SecurityAuditLog) error
 	ListAuditLogs(ctx context.Context, limit, offset int) ([]model.SecurityAuditLog, error)
+
+	// Tasks, Checklist, Card Members, Pause Intervals, Session Audit Timeline (M2)
+	CreateTask(ctx context.Context, task model.Task, members []TaskMemberRow, checklist []model.TaskChecklistItem, initialMessages []model.SessionMessage, initialInbox []model.InboxItem) (model.Task, error)
+	GetTaskBundle(ctx context.Context, taskID uuid.UUID) (TaskBundle, error)
+	ListAccessibleTasks(ctx context.Context, viewerID uuid.UUID, isGlobalAdmin bool, filter TaskQueryFilter) ([]TaskBundle, error)
+	UpdateTaskFields(ctx context.Context, task model.Task, events []model.SessionMessage) (model.Task, error)
+	AddChecklistItem(ctx context.Context, item model.TaskChecklistItem, event model.SessionMessage) (model.TaskChecklistItem, error)
+	GetChecklistItem(ctx context.Context, taskID, itemID uuid.UUID) (model.TaskChecklistItem, error)
+	UpdateChecklistItem(ctx context.Context, taskID, itemID uuid.UUID, title *string, checked *bool, updatedBy uuid.UUID, now time.Time, events []model.SessionMessage) (model.TaskChecklistItem, error)
+	DeleteChecklistItem(ctx context.Context, taskID, itemID uuid.UUID, now time.Time, event model.SessionMessage) error
+	UpsertTaskMember(ctx context.Context, taskID, accountID uuid.UUID, role model.CardRole, removeObserver bool, now time.Time, event model.SessionMessage) error
+	RemoveTaskMember(ctx context.Context, taskID, accountID uuid.UUID, now time.Time, event model.SessionMessage) error
+	TransitionTaskState(ctx context.Context, params StateTransitionParams) (model.Task, error)
+	AutoStartDueTasks(ctx context.Context, now time.Time) (int, error)
+	ListTaskMessages(ctx context.Context, taskID uuid.UUID, afterSeq int64, limit int) ([]model.SessionMessage, error)
+	ListTaskInboxItems(ctx context.Context, taskID uuid.UUID) ([]model.InboxItem, error)
 }

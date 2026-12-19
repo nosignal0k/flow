@@ -5,10 +5,11 @@ import (
 	"net/http"
 
 	"github.com/nosignal0k/flow/internal/domain/policy"
+	"github.com/nosignal0k/flow/internal/domain/statemachine"
 	"github.com/nosignal0k/flow/internal/store"
 )
 
-// Stable machine-readable error codes matching the locked M1 REST API contract.
+// Stable machine-readable error codes matching the locked M1/M2 REST API contracts.
 const (
 	CodeUnauthorized               = "UNAUTHORIZED"
 	CodeForbidden                  = "FORBIDDEN"
@@ -24,6 +25,11 @@ const (
 	CodeInviteRevoked              = "INVITE_REVOKED"
 	CodeAdminHandoverRequired      = "ADMIN_HANDOVER_REQUIRED"
 	CodeNotTeamMember              = "NOT_TEAM_MEMBER"
+	CodeNotProjectMember           = "NOT_PROJECT_MEMBER"
+	CodeInvalidTransition          = "INVALID_TRANSITION"
+	CodeStartDateLocked            = "START_DATE_LOCKED"
+	CodeStartDateAdvanceOnly       = "START_DATE_ADVANCE_ONLY"
+	CodeTaskTerminal               = "TASK_TERMINAL"
 	CodeOAuthNotLinked             = "OAUTH_NOT_LINKED"
 	CodeOAuthConflict              = "OAUTH_CONFLICT"
 	CodeLastAuthMethod             = "LAST_AUTH_METHOD"
@@ -68,12 +74,36 @@ func mapPolicyErr(err error) error {
 		return newErr(http.StatusConflict, CodeAdminHandoverRequired, err.Error())
 	case errors.Is(err, policy.ErrNotTeamMember):
 		return newErr(http.StatusUnprocessableEntity, CodeNotTeamMember, err.Error())
+	case errors.Is(err, policy.ErrStartDateLocked):
+		return newErr(http.StatusConflict, CodeStartDateLocked, err.Error())
+	case errors.Is(err, policy.ErrStartDateAdvanceOnly):
+		return newErr(http.StatusForbidden, CodeStartDateAdvanceOnly, err.Error())
 	case errors.Is(err, policy.ErrSelfDisableForbidden):
 		return newErr(http.StatusConflict, CodeConflict, err.Error())
 	case errors.Is(err, policy.ErrForbidden):
 		return newErr(http.StatusForbidden, CodeForbidden, "insufficient permissions")
 	default:
 		return newErr(http.StatusForbidden, CodeForbidden, err.Error())
+	}
+}
+
+func mapStateMachineErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, statemachine.ErrInvalidDateRange),
+		errors.Is(err, statemachine.ErrAcceptanceCriteriaRequired),
+		errors.Is(err, statemachine.ErrDeliverySummaryRequired),
+		errors.Is(err, statemachine.ErrRejectReasonRequired):
+		return newErr(http.StatusUnprocessableEntity, CodeValidationError, err.Error())
+	case errors.Is(err, statemachine.ErrStartDateLocked):
+		return newErr(http.StatusConflict, CodeStartDateLocked, err.Error())
+	case errors.Is(err, statemachine.ErrInvalidTransition),
+		errors.Is(err, statemachine.ErrMissingPausedFromStatus):
+		return newErr(http.StatusConflict, CodeInvalidTransition, err.Error())
+	default:
+		return newErr(http.StatusConflict, CodeInvalidTransition, err.Error())
 	}
 }
 
