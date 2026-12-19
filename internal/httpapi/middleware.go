@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/nosignal0k/flow/internal/config"
+	"github.com/nosignal0k/flow/internal/mcp"
 	"github.com/nosignal0k/flow/internal/service"
 )
 
@@ -53,7 +54,7 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 		case strings.HasPrefix(r.URL.Path, "/api/docs"):
 			// Allow Huma interactive OpenAPI docs UI assets
 			h.Set("Content-Security-Policy", "default-src 'self' https:; script-src 'self' 'unsafe-inline' https:; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: https:; frame-ancestors 'none'")
-		case strings.HasPrefix(r.URL.Path, "/api/"):
+		case strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/mcp" || strings.HasPrefix(r.URL.Path, "/mcp/"):
 			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 		default:
 			// Frontend SPA (allows small inline anti-FOUC theme init script in index.html)
@@ -253,4 +254,19 @@ func (s *Server) clearSessionCookie(secure bool) http.Cookie {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   -1,
 	}
+}
+
+// mcpBearerAuthMiddleware strictly requires Bearer token authentication (rejecting cookie-only or anonymous calls) on /mcp.
+func (s *Server) mcpBearerAuthMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		p, ok := principalFromCtx(r.Context())
+		if !ok || p.AuthMethod != "bearer" {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="flow-mcp"`)
+			writeProblem(w, http.StatusUnauthorized, service.CodeUnauthorized, "Bearer token authentication is required for /mcp")
+			return
+		}
+		ctx := mcp.WithPrincipal(r.Context(), *p)
+		ctx = mcp.WithMeta(ctx, metaFromCtx(r.Context()))
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
 }

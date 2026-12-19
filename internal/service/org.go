@@ -86,9 +86,6 @@ func (s *Service) ListAccounts(ctx context.Context, p Principal, kind *model.Acc
 }
 
 func (s *Service) collectMemberTaskIDs(ctx context.Context, accountID uuid.UUID, teamID, projectID *uuid.UUID) []uuid.UUID {
-	if s.events == nil {
-		return nil
-	}
 	bundles, err := s.store.ListAccessibleTasks(ctx, accountID, false, store.TaskQueryFilter{
 		TeamID:    teamID,
 		ProjectID: projectID,
@@ -106,9 +103,6 @@ func (s *Service) collectMemberTaskIDs(ctx context.Context, accountID uuid.UUID,
 }
 
 func (s *Service) publishOffboardingEvents(ctx context.Context, removedAccountID uuid.UUID, affectedTaskIDs []uuid.UUID) {
-	if s.events == nil {
-		return
-	}
 	if len(affectedTaskIDs) == 0 {
 		s.publishEvents([]uuid.UUID{removedAccountID}, "inbox.changed", map[string]any{})
 		return
@@ -118,7 +112,19 @@ func (s *Service) publishOffboardingEvents(ctx context.Context, removedAccountID
 		s.publishEvents([]uuid.UUID{removedAccountID}, "task.access_revoked", map[string]any{"task_id": tidStr})
 		s.publishEvents([]uuid.UUID{removedAccountID}, "inbox.changed", map[string]any{"task_id": tidStr})
 		if updated, err := s.store.GetTaskBundle(ctx, tid); err == nil {
-			s.publishEvents(s.taskAudience(ctx, updated), "task.updated", map[string]any{"task_id": tidStr})
+			audience := s.taskAudience(ctx, updated)
+			s.publishEvents(audience, "task.updated", map[string]any{"task_id": tidStr})
+			s.enqueueWebhookEvent(ctx, audience, "task.offboarding_succession", map[string]any{
+				"task_id":            tidStr,
+				"removed_account_id": removedAccountID.String(),
+				"creator_id":         updated.Task.CreatorID.String(),
+				"owner_id":           updated.Task.OwnerID.String(),
+			})
+			s.enqueueWebhookEvent(ctx, audience, "task.member_changed", map[string]any{
+				"task_id":            tidStr,
+				"action":             "offboarded",
+				"removed_account_id": removedAccountID.String(),
+			})
 		}
 	}
 }

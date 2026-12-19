@@ -36,6 +36,7 @@ const (
 	CodeHandoverPending            = "HANDOVER_PENDING"
 	CodeMentionNotAllowed          = "MENTION_NOT_ALLOWED"
 	CodeAgentMentionRateLimited    = "AGENT_MENTION_RATE_LIMITED"
+	CodeWebhookURLBlocked          = "WEBHOOK_URL_BLOCKED"
 	CodeOAuthNotLinked             = "OAUTH_NOT_LINKED"
 	CodeOAuthConflict              = "OAUTH_CONFLICT"
 	CodeLastAuthMethod             = "LAST_AUTH_METHOD"

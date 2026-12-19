@@ -35,6 +35,10 @@ type MemStore struct {
 	pauseIntervals map[uuid.UUID][]model.TaskPauseInterval // taskID -> intervals
 	messages       map[uuid.UUID][]model.SessionMessage    // taskID -> ordered messages
 	inboxItems     map[uuid.UUID][]model.InboxItem         // taskID -> inbox items
+
+	// M4 webhook tables
+	webhooks          map[uuid.UUID]model.Webhook
+	webhookDeliveries map[uuid.UUID][]model.WebhookDelivery // webhookID -> deliveries
 }
 
 // New constructs an initialized empty MemStore.
@@ -45,21 +49,23 @@ func New() *MemStore {
 			DefaultTimezone: "Asia/Shanghai",
 			BackupFormatVer: 1,
 		},
-		accounts:       make(map[uuid.UUID]model.Account),
-		oauthIdents:    make(map[uuid.UUID]model.OAuthIdentity),
-		invites:        make(map[uuid.UUID]model.InviteLink),
-		sessions:       make(map[uuid.UUID]model.WebSession),
-		tokens:         make(map[uuid.UUID]model.APIToken),
-		teams:          make(map[uuid.UUID]model.Team),
-		teamMembers:    make(map[uuid.UUID]map[uuid.UUID]time.Time),
-		projects:       make(map[uuid.UUID]model.Project),
-		projectMembers: make(map[uuid.UUID]map[uuid.UUID]time.Time),
-		tasks:          make(map[uuid.UUID]model.Task),
-		taskMembers:    make(map[uuid.UUID][]store.TaskMemberRow),
-		checklists:     make(map[uuid.UUID][]model.TaskChecklistItem),
-		pauseIntervals: make(map[uuid.UUID][]model.TaskPauseInterval),
-		messages:       make(map[uuid.UUID][]model.SessionMessage),
-		inboxItems:     make(map[uuid.UUID][]model.InboxItem),
+		accounts:          make(map[uuid.UUID]model.Account),
+		oauthIdents:       make(map[uuid.UUID]model.OAuthIdentity),
+		invites:           make(map[uuid.UUID]model.InviteLink),
+		sessions:          make(map[uuid.UUID]model.WebSession),
+		tokens:            make(map[uuid.UUID]model.APIToken),
+		teams:             make(map[uuid.UUID]model.Team),
+		teamMembers:       make(map[uuid.UUID]map[uuid.UUID]time.Time),
+		projects:          make(map[uuid.UUID]model.Project),
+		projectMembers:    make(map[uuid.UUID]map[uuid.UUID]time.Time),
+		tasks:             make(map[uuid.UUID]model.Task),
+		taskMembers:       make(map[uuid.UUID][]store.TaskMemberRow),
+		checklists:        make(map[uuid.UUID][]model.TaskChecklistItem),
+		pauseIntervals:    make(map[uuid.UUID][]model.TaskPauseInterval),
+		messages:          make(map[uuid.UUID][]model.SessionMessage),
+		inboxItems:        make(map[uuid.UUID][]model.InboxItem),
+		webhooks:          make(map[uuid.UUID]model.Webhook),
+		webhookDeliveries: make(map[uuid.UUID][]model.WebhookDelivery),
 	}
 }
 

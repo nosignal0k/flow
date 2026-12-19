@@ -82,7 +82,13 @@ func Load() (Config, error) {
 		cfg.SessionTTL = time.Duration(hours) * time.Hour
 	}
 
-	if v := strings.TrimSpace(os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE_NETS")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE_URLS")); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("invalid FLOW_WEBHOOK_ALLOW_PRIVATE_URLS %q: %w", v, err)
+		}
+		cfg.WebhookAllowPrivate = b
+	} else if v := strings.TrimSpace(os.Getenv("FLOW_WEBHOOK_ALLOW_PRIVATE_NETS")); v != "" {
 		b, err := strconv.ParseBool(v)
 		if err != nil {
 			return Config{}, fmt.Errorf("invalid FLOW_WEBHOOK_ALLOW_PRIVATE_NETS %q: %w", v, err)

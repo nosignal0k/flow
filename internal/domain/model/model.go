@@ -450,3 +450,62 @@ type SecurityAuditLog struct {
 	DetailJSON json.RawMessage
 	CreatedAt  time.Time
 }
+
+type WebhookDeliveryStatus string
+
+const (
+	WebhookDeliveryPending   WebhookDeliveryStatus = "pending"
+	WebhookDeliveryDelivered WebhookDeliveryStatus = "delivered"
+	WebhookDeliveryFailed    WebhookDeliveryStatus = "failed"
+)
+
+// SupportedWebhookEvents lists all subscribable domain events for M4 webhooks.
+var SupportedWebhookEvents = []string{
+	"inbox.item_created",
+	"session.message_created",
+	"session.message_recalled",
+	"task.created",
+	"task.status_changed",
+	"task.member_changed",
+	"task.review_requested",
+	"task.review_rejected",
+	"task.handover_requested",
+	"task.offboarding_succession",
+}
+
+func IsSupportedWebhookEvent(ev string) bool {
+	for _, s := range SupportedWebhookEvents {
+		if s == ev {
+			return true
+		}
+	}
+	return false
+}
+
+type Webhook struct {
+	ID                 uuid.UUID
+	AccountID          uuid.UUID
+	AccountUsername    string
+	AccountDisplayName string
+	AccountKind        AccountKind
+	URL                string
+	Secret             string
+	Events             []string
+	Enabled            bool
+	CreatedBy          uuid.UUID
+	CreatedAt          time.Time
+}
+
+type WebhookDelivery struct {
+	ID             uuid.UUID
+	WebhookID      uuid.UUID
+	EventType      string
+	Payload        json.RawMessage
+	Status         WebhookDeliveryStatus
+	AttemptCount   int
+	NextRetryAt    time.Time
+	LastHTTPStatus *int
+	LastError      *string
+	DeliveredAt    *time.Time
+	CreatedAt      time.Time
+}

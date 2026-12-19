@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/nosignal0k/flow/internal/auth"
 	"github.com/nosignal0k/flow/internal/config"
+	"github.com/nosignal0k/flow/internal/mcp"
 	"github.com/nosignal0k/flow/internal/service"
 	"github.com/nosignal0k/flow/internal/sse"
 	"github.com/nosignal0k/flow/internal/version"
@@ -168,18 +170,24 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 			Type:         "http",
 			Scheme:       "bearer",
 			BearerFormat: "flow_pat / flow_agt",
+			Description:  "Personal (flow_pat_...) or Agent (flow_agt_...) Bearer API token.",
 		},
-		"sessionCookie": {
-			Type: "apiKey",
-			In:   "cookie",
-			Name: cfg.SessionCookieName,
+		"cookieAuth": {
+			Type:        "apiKey",
+			In:          "cookie",
+			Name:        cfg.SessionCookieName,
+			Description: "HttpOnly web session cookie (mutating requests require X-Flow-CSRF: 1 header).",
 		},
+	}
+	humaCfg.Security = []map[string][]string{
+		{"bearerAuth": {}},
+		{"cookieAuth": {}},
 	}
 
 	s.router = r
 	s.api = humachi.New(r, humaCfg)
 
-	// Register M1, M2 & M3 routes
+	// Register M1, M2, M3 & M4 routes
 	s.registerHealthAndSetupRoutes()
 	s.registerAuthRoutes()
 	s.registerInviteRoutes()
@@ -187,6 +195,13 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 	s.registerAgentRoutes()
 	s.registerTaskRoutes()
 	s.registerSessionAndInboxRoutes()
+	s.registerWebhookRoutes()
+
+	// Streamable HTTP MCP server (/mcp) — strictly Bearer-authenticated
+	mcpSrv := mcp.NewServer(svc, func() ([]byte, error) {
+		return json.Marshal(s.api.OpenAPI())
+	})
+	r.Handle("/mcp", s.mcpBearerAuthMiddleware(mcpSrv))
 
 	// Real-time SSE stream (/api/v1/events)
 	r.Get("/api/v1/events", s.handleSSE)
@@ -198,7 +213,7 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 	// Static SPA fallback for non-API routes
 	webHandler := webui.NewHandler(staticFS)
 	r.NotFound(func(w http.ResponseWriter, req *http.Request) {
-		if strings.HasPrefix(req.URL.Path, "/api/") {
+		if strings.HasPrefix(req.URL.Path, "/api/") || strings.HasPrefix(req.URL.Path, "/mcp/") {
 			writeProblem(w, http.StatusNotFound, service.CodeNotFound, "endpoint not found")
 			return
 		}
