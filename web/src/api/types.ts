@@ -35,6 +35,12 @@ export type ApiErrorCode =
   | 'MENTION_NOT_ALLOWED'
   | 'AGENT_MENTION_RATE_LIMITED'
   | 'WEBHOOK_URL_BLOCKED'
+  | 'INVALID_CREDENTIALS'
+  | 'BACKUP_INVALID'
+  | 'BACKUP_CHECKSUM_MISMATCH'
+  | 'BACKUP_REDACTED_NOT_RESTORABLE'
+  | 'BACKUP_VERSION_UNSUPPORTED'
+  | 'BACKUP_TOO_LARGE'
   | 'NOT_IMPLEMENTED'
   | 'INTERNAL_ERROR';
 
@@ -607,6 +613,39 @@ export interface UpdateWebhookRequest {
 export interface UpdateWebhookResponse {
   webhook: WebhookDTO;
   secret?: string | null;
+}
+
+// --- Milestone 5: Readable UTF-8 JSON Backup & Restore ---
+
+export type BackupMode = 'full' | 'redacted';
+
+export interface BackupCountsDTO {
+  accounts: number;
+  teams: number;
+  projects: number;
+  tasks: number;
+  session_messages: number;
+  inbox_items: number;
+  webhooks: number;
+}
+
+export interface BackupSummaryResponse {
+  format: 'flow-backup';
+  format_version: number;
+  app_version: string;
+  counts: BackupCountsDTO;
+}
+
+export interface ExportBackupRequest {
+  mode?: BackupMode;
+  current_password?: string;
+}
+
+export interface RestoreSetupResponse {
+  restored: true;
+  format_version: number;
+  exported_at: string;
+  counts: BackupCountsDTO;
 }
 
 export interface ListTasksParams {

@@ -1,4 +1,4 @@
-import { apiRequest } from '@/api/client';
+import { apiDownloadFile, apiRequest } from '@/api/client';
 import type {
   APITokenDTO,
   AccountDTO,
@@ -7,6 +7,7 @@ import type {
   AgentDTO,
   AuditLogDTO,
   AuthMeResponse,
+  BackupSummaryResponse,
   ChangePasswordRequest,
   ChecklistItemDTO,
   CreateAPITokenRequest,
@@ -19,6 +20,7 @@ import type {
   CreateTeamRequest,
   CreateWebhookRequest,
   CreateWebhookResponse,
+  ExportBackupRequest,
   HealthResponse,
   InboxItemDTO,
   InboxSortParam,
@@ -36,6 +38,7 @@ import type {
   ReplyInboxItemResponse,
   RequestHandoverRequest,
   RequestReviewRequest,
+  RestoreSetupResponse,
   SearchTasksResponse,
   SendSessionMessageRequest,
   SessionMessageDTO,
@@ -65,7 +68,7 @@ export const api = {
   initSetup: (data: SetupInitRequest) =>
     apiRequest<SetupInitResponse>('/api/v1/setup/init', { method: 'POST', body: data }),
   restoreSetup: (backupJson: string) =>
-    apiRequest<unknown>('/api/v1/setup/restore', {
+    apiRequest<RestoreSetupResponse>('/api/v1/setup/restore', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: backupJson,
@@ -368,4 +371,13 @@ export const api = {
       `/api/v1/webhooks/${encodeURIComponent(id)}/deliveries`,
       { query: { limit } },
     ),
+
+  // Backup & Cold Migration (M5)
+  getBackupSummary: () => apiRequest<BackupSummaryResponse>('/api/v1/admin/backup/summary'),
+  exportBackup: (data: ExportBackupRequest) =>
+    apiDownloadFile('/api/v1/admin/backup/export', {
+      method: 'POST',
+      body: data,
+      fallbackFilename: `flow-backup-${data.mode ?? 'full'}.json`,
+    }),
 };

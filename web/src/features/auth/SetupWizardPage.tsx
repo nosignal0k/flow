@@ -8,6 +8,7 @@ import { isApiError } from '@/api/client';
 import { api } from '@/api/endpoints';
 import { formatApiError } from '@/api/errors';
 import { queryKeys, useSetupStatus } from '@/api/queries';
+import type { BackupCountsDTO } from '@/api/types';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Field, Input, Select } from '@/components/ui/Input';
@@ -15,15 +16,28 @@ import { AuthSplitLayout } from '@/features/auth/AuthSplitLayout';
 import { COMMON_TIMEZONES, formatFileSize } from '@/lib/format';
 import { usePreferencesStore } from '@/stores/usePreferencesStore';
 
+const MAX_BACKUP_BYTES = 64 * 1024 * 1024;
+
+const BACKUP_COUNT_KEYS: ReadonlyArray<keyof BackupCountsDTO> = [
+  'accounts',
+  'teams',
+  'projects',
+  'tasks',
+  'session_messages',
+  'inbox_items',
+  'webhooks',
+];
+
 interface ParsedBackupSummary {
   fileName: string;
   fileSize: number;
   rawText: string;
   format: string;
   formatVersion: number | string;
+  appVersion: string;
   mode: string;
   exportedAt: string;
-  counts?: Record<string, number>;
+  counts?: Partial<BackupCountsDTO>;
 }
 
 export function SetupWizardPage() {
@@ -66,9 +80,9 @@ export function SetupWizardPage() {
 
   const restoreMutation = useMutation({
     mutationFn: api.restoreSetup,
-    onSuccess: async () => {
+    onSuccess: async (res) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.setupStatus });
-      navigate('/login', { replace: true });
+      navigate('/login?restored=1', { replace: true, state: { restored: res } });
     },
     onError: (err) => {
       if (isApiError(err) && (err.status === 501 || err.code === 'NOT_IMPLEMENTED')) {
@@ -111,6 +125,12 @@ export function SetupWizardPage() {
       return;
     }
 
+    if (file.size > MAX_BACKUP_BYTES) {
+      setBackupSummary(null);
+      setBackupError(t('setup.restoreFileTooLarge'));
+      return;
+    }
+
     try {
       const text = await file.text();
       const parsed = JSON.parse(text) as Record<string, unknown>;
@@ -129,11 +149,12 @@ export function SetupWizardPage() {
           typeof parsed.format_version === 'number' || typeof parsed.format_version === 'string'
             ? parsed.format_version
             : '1',
+        appVersion: typeof parsed.app_version === 'string' ? parsed.app_version : '—',
         mode: typeof parsed.mode === 'string' ? parsed.mode : 'unknown',
         exportedAt: typeof parsed.exported_at === 'string' ? parsed.exported_at : '—',
         counts:
           parsed.counts && typeof parsed.counts === 'object'
-            ? (parsed.counts as Record<string, number>)
+            ? (parsed.counts as Partial<BackupCountsDTO>)
             : undefined,
       });
     } catch {
@@ -328,13 +349,44 @@ export function SetupWizardPage() {
                   <dd className="tabular-nums text-[var(--ink-primary)]">
                     v{backupSummary.formatVersion}
                   </dd>
+                  <dt className="text-[var(--ink-muted)]">{t('setup.restoreSummaryAppVersion')}</dt>
+                  <dd className="font-mono-code text-[var(--ink-primary)]">
+                    {backupSummary.appVersion}
+                  </dd>
                   <dt className="text-[var(--ink-muted)]">{t('setup.restoreSummaryMode')}</dt>
                   <dd className="font-mono-code text-[var(--ink-primary)]">{backupSummary.mode}</dd>
                   <dt className="text-[var(--ink-muted)]">{t('setup.restoreSummaryExported')}</dt>
-                  <dd className="tabular-nums text-[var(--ink-primary)]">
+                  <dd className="tabular-nums text-[var(--ink-primary)] break-all">
                     {backupSummary.exportedAt}
                   </dd>
                 </dl>
+
+                {backupSummary.counts && (
+                  <div className="space-y-1.5 pt-2 border-t border-[var(--border-subtle)]">
+                    <p className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                      {t('setup.restoreSummaryCountsTitle')}
+                    </p>
+                    <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
+                      {BACKUP_COUNT_KEYS.map((key) => {
+                        const val = backupSummary.counts?.[key];
+                        if (typeof val !== 'number') return null;
+                        return (
+                          <div
+                            key={key}
+                            className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-primary)] px-2.5 py-1.5"
+                          >
+                            <dt className="text-[11px] text-[var(--ink-muted)] truncate">
+                              {t(`admin.backup.counts.${key}`)}
+                            </dt>
+                            <dd className="font-semibold tabular-nums text-[var(--ink-primary)]">
+                              {val}
+                            </dd>
+                          </div>
+                        );
+                      })}
+                    </dl>
+                  </div>
+                )}
 
                 {backupSummary.mode === 'redacted' && (
                   <Alert tone="warning">{t('setup.restoreRedactedWarning')}</Alert>

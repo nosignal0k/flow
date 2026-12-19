@@ -1,10 +1,11 @@
-import { FolderKanban, Link2, ScrollText, Users, UsersRound, Webhook } from 'lucide-react';
+import { Database, FolderKanban, Link2, ScrollText, Users, UsersRound, Webhook } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import type { AuthMeResponse } from '@/api/types';
 import { Alert } from '@/components/ui/Alert';
 import { AccountsSection } from '@/features/admin/AccountsSection';
 import { AuditLogsSection } from '@/features/admin/AuditLogsSection';
+import { BackupSection } from '@/features/admin/BackupSection';
 import { InvitesSection } from '@/features/admin/InvitesSection';
 import { ProjectsSection } from '@/features/admin/ProjectsSection';
 import { TeamsSection } from '@/features/admin/TeamsSection';
@@ -15,7 +16,7 @@ interface AdminPageProps {
   me: AuthMeResponse;
 }
 
-type AdminTab = 'invites' | 'teams' | 'projects' | 'accounts' | 'webhooks' | 'audit';
+type AdminTab = 'invites' | 'teams' | 'projects' | 'accounts' | 'webhooks' | 'backup' | 'audit';
 
 export function AdminPage({ me }: AdminPageProps) {
   const { t } = useTranslation();
@@ -40,6 +41,9 @@ export function AdminPage({ me }: AdminPageProps) {
       : []),
     ...(isGlobalAdmin
       ? [{ id: 'webhooks' as const, label: t('admin.tabs.webhooks'), icon: Webhook }]
+      : []),
+    ...(isGlobalAdmin
+      ? [{ id: 'backup' as const, label: t('admin.tabs.backup'), icon: Database }]
       : []),
     ...(isGlobalAdmin
       ? [{ id: 'audit' as const, label: t('admin.tabs.auditLogs'), icon: ScrollText }]
@@ -111,6 +115,7 @@ export function AdminPage({ me }: AdminPageProps) {
         {activeTab === 'projects' && <ProjectsSection me={me} />}
         {activeTab === 'accounts' && isGlobalAdmin && <AccountsSection me={me} />}
         {activeTab === 'webhooks' && isGlobalAdmin && <WebhooksSection me={me} />}
+        {activeTab === 'backup' && isGlobalAdmin && <BackupSection me={me} />}
         {activeTab === 'audit' && isGlobalAdmin && <AuditLogsSection />}
       </div>
     </div>
