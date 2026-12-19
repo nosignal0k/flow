@@ -24,6 +24,16 @@ export function formatApiError(error: unknown, t: TFunction): string {
         return t('auth.notTeamMember');
       case 'ADMIN_HANDOVER_REQUIRED':
         return t('auth.adminHandoverRequired');
+      case 'INVALID_TRANSITION':
+        return t('tasks.errors.invalidTransition');
+      case 'START_DATE_LOCKED':
+        return t('tasks.errors.startDateLocked');
+      case 'START_DATE_ADVANCE_ONLY':
+        return t('tasks.errors.startDateAdvanceOnly');
+      case 'TASK_TERMINAL':
+        return t('tasks.errors.taskTerminal');
+      case 'NOT_PROJECT_MEMBER':
+        return t('tasks.errors.notProjectMember');
       default:
         break;
     }

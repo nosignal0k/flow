@@ -1,22 +1,34 @@
 import { useState } from 'react';
-import { Calendar, Columns3, GanttChart, Search } from 'lucide-react';
+import { Calendar, Columns3, GanttChart, Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Input } from '@/components/ui/Input';
+import type { AuthMeResponse } from '@/api/types';
+import { Button } from '@/components/ui/Button';
+import { CreateTaskDialog } from '@/features/tasks/CreateTaskDialog';
+import { TaskCalendarView } from '@/features/tasks/TaskCalendarView';
+import { TaskDetailDrawer } from '@/features/tasks/TaskDetailDrawer';
+import { TaskFilterBar } from '@/features/tasks/TaskFilterBar';
+import { TaskGanttView } from '@/features/tasks/TaskGanttView';
+import { TaskKanbanView } from '@/features/tasks/TaskKanbanView';
+import { TaskSearchResults } from '@/features/tasks/TaskSearchResults';
 import { cn } from '@/lib/cn';
-import { type CardRoleVisual, ROLE_TOKEN_VARS } from '@/theme/theme';
+import { useTaskViewStore } from '@/stores/useTaskViewStore';
 
-const ROLE_PREVIEW_LIST: CardRoleVisual[] = [
-  'owner',
-  'creator',
-  'participant',
-  'observer',
-  'admin_readonly',
-];
+interface TasksPageProps {
+  me: AuthMeResponse;
+}
 
-export function TasksPage() {
+export function TasksPage({ me }: TasksPageProps) {
   const { t } = useTranslation();
-  const [view, setView] = useState<'kanban' | 'calendar' | 'gantt'>('kanban');
-  const [search, setSearch] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const view = useTaskViewStore((s) => s.view);
+  const setView = useTaskViewStore((s) => s.setView);
+  const projectId = useTaskViewStore((s) => s.projectId);
+  const searchQuery = useTaskViewStore((s) => s.searchQuery);
+  const selectedTaskId = useTaskViewStore((s) => s.selectedTaskId);
+  const setSelectedTaskId = useTaskViewStore((s) => s.setSelectedTaskId);
+
+  const trimmedSearch = searchQuery.trim();
 
   const views = [
     { id: 'kanban' as const, label: t('tasks.viewKanban'), icon: Columns3 },
@@ -26,8 +38,8 @@ export function TasksPage() {
 
   return (
     <div className="flex flex-col min-h-full bg-[var(--surface-canvas)]">
-      {/* View Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-primary)] px-4 py-3 md:px-6">
+      {/* Top View Switcher & Create Task Action */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-primary)] px-4 py-2.5 md:px-6">
         <div
           role="tablist"
           aria-label={t('tasks.title')}
@@ -57,93 +69,41 @@ export function TasksPage() {
           })}
         </div>
 
-        <div className="relative w-full sm:w-[300px]">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
-            aria-hidden="true"
-          />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('tasks.searchPlaceholder')}
-            className="pl-8 h-8 text-[13px]"
-          />
-        </div>
+        <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
+          <Plus className="h-3.5 w-3.5" />
+          {t('tasks.createButton')}
+        </Button>
       </div>
 
-      {/* Main Content */}
-      <div className="mx-auto w-full max-w-[960px] p-4 md:p-6 space-y-6">
-        <div className="space-y-1.5">
-          <h2 className="text-[18px] font-semibold text-[var(--ink-primary)]">
-            {t('tasks.placeholderTitle')}
-          </h2>
-          <p className="text-[13.5px] leading-6 text-[var(--ink-secondary)] max-w-[70ch]">
-            {t('tasks.placeholderDesc')}
-          </p>
-        </div>
+      {/* Hierarchical Filter & Independent Fuzzy Search Bar */}
+      <TaskFilterBar />
 
-        {/* Dual-theme Role Token Preview (4px left stripe Kanban specification) */}
-        <section className="space-y-3">
-          <h3 className="text-[13px] font-semibold text-[var(--ink-primary)]">
-            {t('tasks.rolePaletteTitle')}
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
-            {ROLE_PREVIEW_LIST.map((role) => {
-              const vars = ROLE_TOKEN_VARS[role];
-              return (
-                <div
-                  key={role}
-                  style={{
-                    backgroundColor: vars.bg,
-                    borderColor: vars.border,
-                    borderLeftColor: vars.bar,
-                    color: vars.text,
-                  }}
-                  className="rounded-[var(--radius-md)] border border-l-[4px] px-3 py-2.5 space-y-1"
-                >
-                  <p className="text-[13px] font-semibold leading-5">{t(`roles.${role}`)}</p>
-                  <div className="flex items-center justify-between text-[11.5px] opacity-85">
-                    <span>{t('priority.P1')}</span>
-                    <span className="tabular-nums">{t('taskStatus.in_progress')}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
-        {/* Dual-theme Schedule Token Preview (Calendar / Gantt specification) */}
-        <section className="space-y-3">
-          <h3 className="text-[13px] font-semibold text-[var(--ink-primary)]">
-            {t('tasks.schedulePaletteTitle')}
-          </h3>
-          <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--surface-primary)] p-4 space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <div className="h-6 rounded-[var(--radius-sm)] bg-[var(--schedule-normal-fill)] px-2.5 flex items-center text-[12px] font-medium text-[var(--schedule-normal-text)]">
-                  {t('schedule.normal')}
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="h-6 rounded-[var(--radius-sm)] bg-schedule-paused-hatch px-2.5 flex items-center text-[12px] font-medium text-[var(--schedule-paused-text)]">
-                  {t('schedule.paused')}
-                </div>
-              </div>
-              <div className="space-y-1.5">
-                <div className="relative h-6 rounded-[var(--radius-sm)] bg-[var(--schedule-overdue-fill)] px-2.5 flex items-center justify-between text-[12px] font-medium text-[var(--schedule-overdue-text)]">
-                  <span>{t('schedule.overdue')}</span>
-                  <span
-                    className="h-full border-r-2 border-dashed border-[var(--schedule-overdue-marker)] pr-1.5 flex items-center tabular-nums text-[11px]"
-                    title="DDL"
-                  >
-                    +3d
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+      {/* Active Workspace View */}
+      <div className="flex-1">
+        {trimmedSearch.length > 0 ? (
+          <TaskSearchResults query={trimmedSearch} />
+        ) : view === 'kanban' ? (
+          <TaskKanbanView />
+        ) : view === 'calendar' ? (
+          <TaskCalendarView />
+        ) : (
+          <TaskGanttView />
+        )}
       </div>
+
+      {/* Create Task Dialog */}
+      <CreateTaskDialog
+        me={me}
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        defaultProjectId={projectId}
+      />
+
+      {/* Slide-over Card Detail & Audit Timeline Drawer */}
+      <TaskDetailDrawer
+        taskId={selectedTaskId}
+        onClose={() => setSelectedTaskId(null)}
+      />
     </div>
   );
 }

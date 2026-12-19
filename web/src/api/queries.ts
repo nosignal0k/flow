@@ -1,7 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { isApiError } from '@/api/client';
 import { api } from '@/api/endpoints';
-import type { AccountKind, AccountStatus } from '@/api/types';
+import type {
+  AccountKind,
+  AccountStatus,
+  ListTasksParams,
+  TimelineTasksParams,
+} from '@/api/types';
 
 export const queryKeys = {
   setupStatus: ['setup', 'status'] as const,
@@ -19,6 +24,12 @@ export const queryKeys = {
   projects: (teamId?: string) => ['projects', { teamId: teamId ?? 'all' }] as const,
   projectMembers: (projectId: string) => ['projects', projectId, 'members'] as const,
   auditLogs: (limit: number, offset: number) => ['admin', 'audit-logs', { limit, offset }] as const,
+  tasks: (params?: ListTasksParams) => ['tasks', 'list', params ?? {}] as const,
+  taskSearch: (params: { q: string; team_id?: string; project_id?: string }) =>
+    ['tasks', 'search', params] as const,
+  taskTimeline: (params?: TimelineTasksParams) => ['tasks', 'timeline', params ?? {}] as const,
+  taskDetail: (taskId: string) => ['tasks', 'detail', taskId] as const,
+  taskMessages: (taskId: string) => ['tasks', 'messages', taskId] as const,
 };
 
 export function useSetupStatus() {

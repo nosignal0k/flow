@@ -8,27 +8,38 @@ import type {
   AuditLogDTO,
   AuthMeResponse,
   ChangePasswordRequest,
+  ChecklistItemDTO,
   CreateAPITokenRequest,
   CreateAPITokenResponse,
   CreateAgentRequest,
   CreateInviteRequest,
   CreateInviteResponse,
   CreateProjectRequest,
+  CreateTaskRequest,
   CreateTeamRequest,
   HealthResponse,
   InviteLinkDTO,
+  ListTasksParams,
+  ListTasksResponse,
   LoginRequest,
   OAuthProviderDTO,
   ProjectDTO,
   ProjectMemberDTO,
   RegisterByInviteRequest,
+  SearchTasksResponse,
+  SessionMessageDTO,
   SetupInitRequest,
   SetupInitResponse,
   SetupStatusResponse,
+  TaskDetailDTO,
+  TaskMemberDTO,
   TeamDTO,
   TeamMemberDTO,
+  TimelineTasksParams,
+  TimelineTasksResponse,
   UpdateMeRequest,
   UpdateProjectRequest,
+  UpdateTaskRequest,
   UpdateTeamRequest,
   ValidateInviteResponse,
 } from '@/api/types';
@@ -183,4 +194,75 @@ export const api = {
   // Audit Logs (Global Admin)
   listAuditLogs: (params?: { limit?: number; offset?: number }) =>
     apiRequest<{ logs: AuditLogDTO[] }>('/api/v1/admin/audit-logs', { query: params }),
+
+  // Tasks, Multi-Views & Audit Timeline (M2)
+  listTasks: (params?: ListTasksParams) =>
+    apiRequest<ListTasksResponse>('/api/v1/tasks', {
+      query: params as Record<string, string | number | boolean | undefined>,
+    }),
+  searchTasks: (params: { q: string; team_id?: string; project_id?: string; limit?: number }) =>
+    apiRequest<SearchTasksResponse>('/api/v1/tasks/search', { query: params }),
+  listTimelineTasks: (params?: TimelineTasksParams) =>
+    apiRequest<TimelineTasksResponse>('/api/v1/tasks/timeline', {
+      query: params as Record<string, string | number | boolean | undefined>,
+    }),
+  createTask: (data: CreateTaskRequest) =>
+    apiRequest<{ task: TaskDetailDTO }>('/api/v1/tasks', { method: 'POST', body: data }),
+  getTask: (id: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(`/api/v1/tasks/${encodeURIComponent(id)}`),
+  updateTask: (id: string, data: UpdateTaskRequest) =>
+    apiRequest<{ task: TaskDetailDTO }>(`/api/v1/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: data,
+    }),
+  addChecklistItem: (taskId: string, title: string) =>
+    apiRequest<{ item: ChecklistItemDTO }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/checklist`,
+      { method: 'POST', body: { title } },
+    ),
+  updateChecklistItem: (
+    taskId: string,
+    itemId: string,
+    data: { title?: string; checked?: boolean },
+  ) =>
+    apiRequest<{ item: ChecklistItemDTO }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/checklist/${encodeURIComponent(itemId)}`,
+      { method: 'PATCH', body: data },
+    ),
+  deleteChecklistItem: (taskId: string, itemId: string) =>
+    apiRequest<void>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/checklist/${encodeURIComponent(itemId)}`,
+      { method: 'DELETE' },
+    ),
+  addTaskMember: (taskId: string, accountId: string, role: 'participant' | 'observer') =>
+    apiRequest<{ members: TaskMemberDTO[] }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/members`,
+      { method: 'POST', body: { account_id: accountId, role } },
+    ),
+  removeTaskMember: (taskId: string, accountId: string) =>
+    apiRequest<void>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/members/${encodeURIComponent(accountId)}`,
+      { method: 'DELETE' },
+    ),
+  pauseTask: (id: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(`/api/v1/tasks/${encodeURIComponent(id)}/pause`, {
+      method: 'POST',
+    }),
+  resumeTask: (id: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(`/api/v1/tasks/${encodeURIComponent(id)}/resume`, {
+      method: 'POST',
+    }),
+  completeTask: (id: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(`/api/v1/tasks/${encodeURIComponent(id)}/complete`, {
+      method: 'POST',
+    }),
+  cancelTask: (id: string) =>
+    apiRequest<{ task: TaskDetailDTO }>(`/api/v1/tasks/${encodeURIComponent(id)}/cancel`, {
+      method: 'POST',
+    }),
+  listTaskMessages: (taskId: string, params?: { after_seq?: number; limit?: number }) =>
+    apiRequest<{ messages: SessionMessageDTO[] }>(
+      `/api/v1/tasks/${encodeURIComponent(taskId)}/messages`,
+      { query: params },
+    ),
 };
