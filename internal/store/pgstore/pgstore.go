@@ -285,6 +285,9 @@ func (s *PGStore) SetAccountStatus(ctx context.Context, id uuid.UUID, status mod
 		`, id, now); err != nil {
 			return model.Account{}, err
 		}
+		if err := offboardAccountFromProjectsTx(ctx, tx, id, nil, now); err != nil {
+			return model.Account{}, err
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE inbox_items
 			SET status = 'expired', status_reason = 'member_removed', resolved_at = $2
@@ -1065,14 +1068,26 @@ func (s *PGStore) RemoveTeamMember(ctx context.Context, teamID, accountID uuid.U
 	}
 	defer tx.Rollback(ctx)
 
-	// Expire pending inbox items in all projects of this team
-	if _, err := tx.Exec(ctx, `
-		UPDATE inbox_items i
-		SET status = 'expired', status_reason = 'member_removed', resolved_at = $3
-		FROM tasks tk
-		JOIN projects p ON p.id = tk.project_id
-		WHERE i.task_id = tk.id AND p.team_id = $1 AND i.recipient_id = $2 AND i.status = 'pending'
-	`, teamID, accountID, now); err != nil {
+	// Collect all projects in this team for offboarding succession
+	pRows, err := tx.Query(ctx, `SELECT id FROM projects WHERE team_id = $1`, teamID)
+	if err != nil {
+		return err
+	}
+	var projIDs []uuid.UUID
+	for pRows.Next() {
+		var pid uuid.UUID
+		if err := pRows.Scan(&pid); err != nil {
+			pRows.Close()
+			return err
+		}
+		projIDs = append(projIDs, pid)
+	}
+	pRows.Close()
+	if err := pRows.Err(); err != nil {
+		return err
+	}
+
+	if err := offboardAccountFromProjectsTx(ctx, tx, accountID, projIDs, now); err != nil {
 		return err
 	}
 
@@ -1339,12 +1354,7 @@ func (s *PGStore) RemoveProjectMember(ctx context.Context, projectID, accountID 
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, `
-		UPDATE inbox_items i
-		SET status = 'expired', status_reason = 'member_removed', resolved_at = $3
-		FROM tasks tk
-		WHERE i.task_id = tk.id AND tk.project_id = $1 AND i.recipient_id = $2 AND i.status = 'pending'
-	`, projectID, accountID, now); err != nil {
+	if err := offboardAccountFromProjectsTx(ctx, tx, accountID, []uuid.UUID{projectID}, now); err != nil {
 		return err
 	}
 
