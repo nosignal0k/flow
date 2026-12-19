@@ -324,11 +324,32 @@ func (s *Service) SendSessionMessage(ctx context.Context, p Principal, taskID uu
 		"message_id": created.ID.String(),
 		"seq":        created.Seq,
 	})
+	s.enqueueWebhookEvent(ctx, audience, "session.message_created", map[string]any{
+		"task_id":     taskID.String(),
+		"message_id":  created.ID.String(),
+		"seq":         created.Seq,
+		"kind":        string(created.Kind),
+		"sender_id":   p.Account.ID.String(),
+		"sender_name": p.Account.DisplayName,
+	})
 	if len(roleUpserts) > 0 {
 		s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+		s.enqueueWebhookEvent(ctx, audience, "task.member_changed", map[string]any{
+			"task_id": taskID.String(),
+			"action":  "mention_invited",
+		})
 	}
 	if len(recipientIDs) > 0 {
 		s.publishEvents(recipientIDs, "inbox.changed", map[string]any{"task_id": taskID.String()})
+		for _, it := range inboxItems {
+			s.enqueueWebhookEvent(ctx, []uuid.UUID{it.RecipientID}, "inbox.item_created", map[string]any{
+				"task_id":     taskID.String(),
+				"item_id":     it.ID.String(),
+				"message_id":  created.ID.String(),
+				"action_type": string(it.ActionType),
+				"requester":   p.Account.DisplayName,
+			})
+		}
 	}
 
 	return MessageView{
@@ -367,6 +388,10 @@ func (s *Service) RecallSessionMessage(ctx context.Context, p Principal, message
 
 	audience := s.taskAudience(ctx, b)
 	s.publishEvents(audience, "session.message_recalled", map[string]any{
+		"task_id":    msg.TaskID.String(),
+		"message_id": recalled.ID.String(),
+	})
+	s.enqueueWebhookEvent(ctx, audience, "session.message_recalled", map[string]any{
 		"task_id":    msg.TaskID.String(),
 		"message_id": recalled.ID.String(),
 	})
@@ -487,11 +512,26 @@ func (s *Service) ReplyInboxItem(ctx context.Context, p Principal, itemID uuid.U
 		"message_id": res.Message.ID.String(),
 		"seq":        res.Message.Seq,
 	})
+	s.enqueueWebhookEvent(ctx, audience, "session.message_created", map[string]any{
+		"task_id":              item.TaskID.String(),
+		"message_id":           res.Message.ID.String(),
+		"seq":                  res.Message.Seq,
+		"kind":                 string(res.Message.Kind),
+		"sender_id":            p.Account.ID.String(),
+		"sender_name":          p.Account.DisplayName,
+		"downgraded_from_race": res.DowngradedFromRace,
+	})
 
 	if !res.DowngradedFromRace {
 		inboxTargets := []uuid.UUID{p.Account.ID}
 		if res.AckRecipientID != nil {
 			inboxTargets = append(inboxTargets, *res.AckRecipientID)
+			s.enqueueWebhookEvent(ctx, []uuid.UUID{*res.AckRecipientID}, "inbox.item_created", map[string]any{
+				"task_id":     item.TaskID.String(),
+				"message_id":  res.Message.ID.String(),
+				"action_type": string(model.InboxActionAcknowledge),
+				"requester":   p.Account.DisplayName,
+			})
 		}
 		for _, sup := range res.Superseded {
 			inboxTargets = append(inboxTargets, sup.RecipientID)
@@ -623,6 +663,24 @@ func (s *Service) RequestReview(ctx context.Context, p Principal, taskID uuid.UU
 		"seq":        createdMsg.Seq,
 	})
 	s.publishEvents([]uuid.UUID{task.CreatorID}, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+		"task_id":     taskID.String(),
+		"from_status": string(b.Task.Status),
+		"to_status":   string(updated.Task.Status),
+	})
+	s.enqueueWebhookEvent(ctx, audience, "task.review_requested", map[string]any{
+		"task_id":        taskID.String(),
+		"applicant_id":   p.Account.ID.String(),
+		"applicant_name": p.Account.DisplayName,
+		"message_id":     createdMsg.ID.String(),
+	})
+	s.enqueueWebhookEvent(ctx, []uuid.UUID{task.CreatorID}, "inbox.item_created", map[string]any{
+		"task_id":     taskID.String(),
+		"item_id":     inboxItem.ID.String(),
+		"message_id":  createdMsg.ID.String(),
+		"action_type": string(model.InboxActionReview),
+		"requester":   p.Account.DisplayName,
+	})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -696,6 +754,11 @@ func (s *Service) approveReview(ctx context.Context, p Principal, taskID uuid.UU
 		})
 	}
 	s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+		"task_id":     taskID.String(),
+		"from_status": string(b.Task.Status),
+		"to_status":   string(updated.Task.Status),
+	})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -811,6 +874,26 @@ func (s *Service) rejectReview(ctx context.Context, p Principal, taskID uuid.UUI
 		})
 	}
 	s.publishEvents([]uuid.UUID{p.Account.ID, applicantID}, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+		"task_id":     taskID.String(),
+		"from_status": string(b.Task.Status),
+		"to_status":   string(updated.Task.Status),
+	})
+	s.enqueueWebhookEvent(ctx, audience, "task.review_rejected", map[string]any{
+		"task_id":       taskID.String(),
+		"reviewer_id":   p.Account.ID.String(),
+		"reviewer_name": p.Account.DisplayName,
+		"reason":        cleanReason,
+	})
+	if len(newInbox) > 0 {
+		s.enqueueWebhookEvent(ctx, []uuid.UUID{applicantID}, "inbox.item_created", map[string]any{
+			"task_id":     taskID.String(),
+			"item_id":     newInbox[0].ID.String(),
+			"message_id":  rejMsgID.String(),
+			"action_type": string(model.InboxActionAcknowledge),
+			"requester":   p.Account.DisplayName,
+		})
+	}
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -891,6 +974,19 @@ func (s *Service) RequestHandover(ctx context.Context, p Principal, taskID, targ
 		"seq":        createdMsg.Seq,
 	})
 	s.publishEvents([]uuid.UUID{targetAcc.ID}, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.handover_requested", map[string]any{
+		"task_id":           taskID.String(),
+		"from_owner_id":     p.Account.ID.String(),
+		"target_account_id": targetAcc.ID.String(),
+		"message_id":        createdMsg.ID.String(),
+	})
+	s.enqueueWebhookEvent(ctx, []uuid.UUID{targetAcc.ID}, "inbox.item_created", map[string]any{
+		"task_id":     taskID.String(),
+		"item_id":     inboxItem.ID.String(),
+		"message_id":  createdMsg.ID.String(),
+		"action_type": string(model.InboxActionAcceptHandover),
+		"requester":   p.Account.DisplayName,
+	})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -966,6 +1062,14 @@ func (s *Service) resolveHandover(ctx context.Context, p Principal, itemID uuid.
 		"seq":        evMsg.Seq,
 	})
 	s.publishEvents([]uuid.UUID{p.Account.ID, b.Task.OwnerID}, "inbox.changed", map[string]any{"task_id": b.Task.ID.String()})
+	if accept {
+		s.enqueueWebhookEvent(ctx, audience, "task.member_changed", map[string]any{
+			"task_id":       b.Task.ID.String(),
+			"action":        "owner_changed",
+			"from_owner_id": b.Task.OwnerID.String(),
+			"to_owner_id":   p.Account.ID.String(),
+		})
+	}
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 

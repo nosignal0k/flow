@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/nosignal0k/flow/internal/domain/model"
+	"github.com/nosignal0k/flow/internal/webhook"
 )
 
 var (
@@ -247,4 +248,15 @@ type Store interface {
 	HasPendingHandover(ctx context.Context, taskID uuid.UUID) (bool, error)
 	CreateHandoverRequestTx(ctx context.Context, taskID uuid.UUID, msg model.SessionMessage, item model.InboxItem, now time.Time) (model.SessionMessage, error)
 	ResolveHandoverTx(ctx context.Context, params HandoverResolveParams) (model.Task, model.SessionMessage, error)
+
+	// Webhooks & Transactional Outbox (M4)
+	webhook.OutboxStore
+	CreateWebhook(ctx context.Context, wh model.Webhook) (model.Webhook, error)
+	GetWebhook(ctx context.Context, id uuid.UUID) (model.Webhook, error)
+	ListWebhooks(ctx context.Context, accountIDs []uuid.UUID, allAccounts bool) ([]model.Webhook, error)
+	UpdateWebhook(ctx context.Context, id uuid.UUID, url *string, events []string, enabled *bool, newSecret *string) (model.Webhook, error)
+	DeleteWebhook(ctx context.Context, id uuid.UUID) error
+	EnqueueWebhookDeliveries(ctx context.Context, accountIDs []uuid.UUID, eventType string, payload []byte, now time.Time) (int, error)
+	EnqueueSingleWebhookDelivery(ctx context.Context, webhookID uuid.UUID, eventType string, payload []byte, now time.Time) (model.WebhookDelivery, error)
+	ListWebhookDeliveries(ctx context.Context, webhookID uuid.UUID, limit int) ([]model.WebhookDelivery, error)
 }

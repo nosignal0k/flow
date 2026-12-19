@@ -21,6 +21,7 @@ import (
 	"github.com/nosignal0k/flow/internal/service"
 	"github.com/nosignal0k/flow/internal/store/pgstore"
 	"github.com/nosignal0k/flow/internal/version"
+	"github.com/nosignal0k/flow/internal/webhook"
 )
 
 func main() {
@@ -121,6 +122,11 @@ func runServe() error {
 	sched := scheduler.New(svc, time.Minute, slog.Default())
 	sched.Start(ctx)
 	defer sched.Stop()
+
+	whWorker := webhook.NewWorker(st, cfg.WebhookAllowPrivate, slog.Default())
+	svc.SetWebhookWaker(whWorker)
+	whWorker.Start(ctx)
+	defer whWorker.Stop()
 
 	webFS, err := loadEmbeddedWebFS()
 	if err != nil {

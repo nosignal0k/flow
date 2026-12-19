@@ -531,8 +531,21 @@ func (s *Service) CreateTask(ctx context.Context, p Principal, in CreateTaskInpu
 	}
 	audience := s.taskAudience(ctx, bundle)
 	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.created", map[string]any{
+		"task_id":    taskID.String(),
+		"project_id": bundle.Project.ID.String(),
+		"title":      bundle.Task.Title,
+		"status":     string(bundle.Task.Status),
+		"creator_id": bundle.Task.CreatorID.String(),
+		"owner_id":   bundle.Task.OwnerID.String(),
+	})
 	if initRes.SendAssignmentNotice {
 		s.publishEvents([]uuid.UUID{ownerAcc.ID}, "inbox.changed", map[string]any{"task_id": taskID.String()})
+		s.enqueueWebhookEvent(ctx, []uuid.UUID{ownerAcc.ID}, "inbox.item_created", map[string]any{
+			"task_id":     taskID.String(),
+			"action_type": string(model.InboxActionAcknowledge),
+			"requester":   p.Account.DisplayName,
+		})
 	}
 	return s.buildTaskDetail(p.Account, bundle, now)
 }
@@ -736,7 +749,15 @@ func (s *Service) UpdateTask(ctx context.Context, p Principal, taskID uuid.UUID,
 		return TaskDetailView{}, mapStoreErr(err, "task not found", "conflict")
 	}
 	if len(events) > 0 {
-		s.publishEvents(s.taskAudience(ctx, updatedBundle), "task.updated", map[string]any{"task_id": taskID.String()})
+		audience := s.taskAudience(ctx, updatedBundle)
+		s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+		if updatedBundle.Task.Status != b.Task.Status {
+			s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+				"task_id":     taskID.String(),
+				"from_status": string(b.Task.Status),
+				"to_status":   string(updatedBundle.Task.Status),
+			})
+		}
 	}
 	return s.buildTaskDetail(p.Account, updatedBundle, now)
 }
@@ -903,6 +924,14 @@ func (s *Service) AddTaskMember(ctx context.Context, p Principal, taskID, accoun
 	if err != nil {
 		return nil, mapStoreErr(err, "task not found", "conflict")
 	}
+	audience := s.taskAudience(ctx, updated)
+	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.member_changed", map[string]any{
+		"task_id":    taskID.String(),
+		"action":     "added",
+		"account_id": accountID.String(),
+		"role":       string(role),
+	})
 	return updated.Members, nil
 }
 
@@ -949,7 +978,14 @@ func (s *Service) RemoveTaskMember(ctx context.Context, p Principal, taskID, acc
 	s.publishEvents([]uuid.UUID{accountID}, "task.access_revoked", map[string]any{"task_id": taskID.String()})
 	s.publishEvents([]uuid.UUID{accountID}, "inbox.changed", map[string]any{"task_id": taskID.String()})
 	if refreshed, err := s.store.GetTaskBundle(ctx, taskID); err == nil {
-		s.publishEvents(s.taskAudience(ctx, refreshed), "task.updated", map[string]any{"task_id": taskID.String()})
+		audience := s.taskAudience(ctx, refreshed)
+		s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+		s.enqueueWebhookEvent(ctx, audience, "task.member_changed", map[string]any{
+			"task_id":    taskID.String(),
+			"action":     "removed",
+			"account_id": accountID.String(),
+			"role":       removedRole,
+		})
 	}
 	return nil
 }
@@ -1024,6 +1060,11 @@ func (s *Service) PauseTask(ctx context.Context, p Principal, taskID uuid.UUID) 
 	audience := s.taskAudience(ctx, updated)
 	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
 	s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+		"task_id":     taskID.String(),
+		"from_status": string(prevStatus),
+		"to_status":   string(updated.Task.Status),
+	})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -1159,8 +1200,20 @@ func (s *Service) ResumeTask(ctx context.Context, p Principal, taskID uuid.UUID)
 	}
 	audience := s.taskAudience(ctx, updated)
 	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+		"task_id":     taskID.String(),
+		"from_status": string(model.TaskStatusPaused),
+		"to_status":   string(updated.Task.Status),
+	})
 	if len(inbox) > 0 {
 		s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
+		for _, it := range inbox {
+			s.enqueueWebhookEvent(ctx, []uuid.UUID{it.RecipientID}, "inbox.item_created", map[string]any{
+				"task_id":     taskID.String(),
+				"item_id":     it.ID.String(),
+				"action_type": string(it.ActionType),
+			})
+		}
 	}
 	return s.buildTaskDetail(p.Account, updated, now)
 }
@@ -1203,6 +1256,11 @@ func (s *Service) DirectCompleteTask(ctx context.Context, p Principal, taskID uu
 	audience := s.taskAudience(ctx, updated)
 	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
 	s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+		"task_id":     taskID.String(),
+		"from_status": string(b.Task.Status),
+		"to_status":   string(model.TaskStatusCompleted),
+	})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -1261,6 +1319,11 @@ func (s *Service) CancelTask(ctx context.Context, p Principal, taskID uuid.UUID)
 	audience := s.taskAudience(ctx, updated)
 	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
 	s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	s.enqueueWebhookEvent(ctx, audience, "task.status_changed", map[string]any{
+		"task_id":     taskID.String(),
+		"from_status": string(prevStatus),
+		"to_status":   string(model.TaskStatusCancelled),
+	})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 

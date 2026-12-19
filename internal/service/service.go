@@ -23,6 +23,11 @@ type EventPublisher interface {
 	Publish(accountIDs []uuid.UUID, eventType string, payload map[string]any)
 }
 
+// WebhookWaker wakes the background webhook delivery worker upon enqueueing new outbox rows.
+type WebhookWaker interface {
+	Wake()
+}
+
 var usernameRegexp = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$`)
 
 // RequestMeta holds client transport metadata for security audit logging and session records.
@@ -41,12 +46,13 @@ type Principal struct {
 
 // Service orchestrates all business workflows shared across REST, MCP, and SSE layers.
 type Service struct {
-	store  store.Store
-	policy *policy.PolicyEngine
-	oauth  auth.OAuthClient
-	cfg    config.Config
-	events EventPublisher
-	nowFn  func() time.Time
+	store        store.Store
+	policy       *policy.PolicyEngine
+	oauth        auth.OAuthClient
+	cfg          config.Config
+	events       EventPublisher
+	webhookWaker WebhookWaker
+	nowFn        func() time.Time
 
 	mentionMu          sync.Mutex
 	agentMentionWindow time.Duration
@@ -74,6 +80,11 @@ func New(st store.Store, cfg config.Config, oauthClient auth.OAuthClient) *Servi
 // SetEventPublisher wires the SSE Hub (optional; nil-safe).
 func (s *Service) SetEventPublisher(pub EventPublisher) {
 	s.events = pub
+}
+
+// SetWebhookWaker wires the webhook delivery worker wake signal (optional; nil-safe).
+func (s *Service) SetWebhookWaker(w WebhookWaker) {
+	s.webhookWaker = w
 }
 
 // SetAgentMentionLimit configures the sliding-window rate limit for Agent-originated @ mentions per task.
@@ -119,9 +130,6 @@ func (s *Service) publishEvents(accountIDs []uuid.UUID, eventType string, payloa
 
 // taskAudience returns all accounts authorized to view the given task (card members + Project/Team/Global Admins).
 func (s *Service) taskAudience(ctx context.Context, b store.TaskBundle) []uuid.UUID {
-	if s.events == nil {
-		return nil
-	}
 	seen := make(map[uuid.UUID]struct{}, len(b.Members)+4)
 	out := make([]uuid.UUID, 0, len(b.Members)+4)
 	add := func(id uuid.UUID) {
@@ -144,6 +152,27 @@ func (s *Service) taskAudience(ctx context.Context, b store.TaskBundle) []uuid.U
 		}
 	}
 	return out
+}
+
+// enqueueWebhookEvent writes outbox rows strictly for authorized accountIDs whose enabled webhooks subscribe to eventType.
+func (s *Service) enqueueWebhookEvent(ctx context.Context, accountIDs []uuid.UUID, eventType string, payload map[string]any) {
+	if len(accountIDs) == 0 {
+		return
+	}
+	body := make(map[string]any, len(payload)+2)
+	for k, v := range payload {
+		body[k] = v
+	}
+	body["event"] = eventType
+	body["timestamp"] = s.now().UTC().Format(time.RFC3339)
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return
+	}
+	n, err := s.store.EnqueueWebhookDeliveries(ctx, accountIDs, eventType, raw, s.now())
+	if err == nil && n > 0 && s.webhookWaker != nil {
+		s.webhookWaker.Wake()
+	}
 }
 
 // SetClock overrides the wall clock for deterministic testing.
