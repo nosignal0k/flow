@@ -174,12 +174,13 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 	s.router = r
 	s.api = humachi.New(r, humaCfg)
 
-	// Register M1 routes
+	// Register M1 & M2 routes
 	s.registerHealthAndSetupRoutes()
 	s.registerAuthRoutes()
 	s.registerInviteRoutes()
 	s.registerOrgRoutes()
 	s.registerAgentRoutes()
+	s.registerTaskRoutes()
 
 	// OAuth redirect endpoints directly on chi (HTTP 302 + signed HttpOnly state cookie)
 	r.Get("/api/v1/auth/oauth/{provider}/start", s.handleOAuthStart)
