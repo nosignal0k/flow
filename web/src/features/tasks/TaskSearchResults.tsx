@@ -16,8 +16,6 @@ interface TaskSearchResultsProps {
 
 export function TaskSearchResults({ query }: TaskSearchResultsProps) {
   const { t } = useTranslation();
-  const teamId = useTaskViewStore((s) => s.teamId);
-  const projectId = useTaskViewStore((s) => s.projectId);
   const setSearchQuery = useTaskViewStore((s) => s.setSearchQuery);
   const setSelectedTaskId = useTaskViewStore((s) => s.setSelectedTaskId);
 
@@ -27,15 +25,14 @@ export function TaskSearchResults({ query }: TaskSearchResultsProps) {
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  // PRD §6.2: fuzzy title search is independent of active view filters and collapsed history limits.
   const searchParams = {
     q: debouncedQuery,
-    team_id: teamId || undefined,
-    project_id: projectId || undefined,
     limit: 50,
   };
 
   const searchQuery = useQuery({
-    queryKey: queryKeys.taskSearch(searchParams),
+    queryKey: queryKeys.taskSearch({ q: debouncedQuery }),
     queryFn: () => api.searchTasks(searchParams),
     enabled: debouncedQuery.length > 0,
   });

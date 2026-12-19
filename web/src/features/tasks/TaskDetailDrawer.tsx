@@ -1078,6 +1078,10 @@ function TimelineEntry({ msg, locale }: { msg: SessionMessageDTO; locale: string
       : t(`roles.${msg.sender_role_snapshot}`);
 
   const isSystemEvent = msg.kind === 'system_event' && Boolean(msg.event_type);
+  const mentionTargets = msg.mentions
+    .map((m) => (m.name_snapshot ? `@${m.name_snapshot}` : ''))
+    .filter(Boolean)
+    .join(', ');
 
   return (
     <li className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)]/70 px-3.5 py-2.5 space-y-1.5">
@@ -1097,7 +1101,11 @@ function TimelineEntry({ msg, locale }: { msg: SessionMessageDTO; locale: string
         </time>
       </div>
 
-      {isSystemEvent ? (
+      {msg.recalled_at ? (
+        <p className="text-[13px] italic text-[var(--ink-muted)]">
+          {t('tasks.detail.messageRecalled')}
+        </p>
+      ) : isSystemEvent ? (
         <p className="text-[13px] text-[var(--ink-secondary)]">
           {formatSystemEvent(
             {
@@ -1108,6 +1116,15 @@ function TimelineEntry({ msg, locale }: { msg: SessionMessageDTO; locale: string
             t,
           )}
         </p>
+      ) : msg.kind === 'assignment_notice' ? (
+        <div className="space-y-1">
+          <p className="text-[13px] text-[var(--ink-secondary)]">
+            {mentionTargets
+              ? t('tasks.detail.assignmentNotice', { target: mentionTargets })
+              : t('tasks.detail.assignmentNoticeFallback')}
+          </p>
+          {msg.content.trim() && <SafeMarkdown content={msg.content} className="text-[13px]" />}
+        </div>
       ) : (
         <SafeMarkdown content={msg.content} className="text-[13px]" />
       )}

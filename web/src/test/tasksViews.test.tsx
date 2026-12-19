@@ -347,8 +347,10 @@ describe('M2 Kanban pagination, Fuzzy Search, and Card Detail Drawer', () => {
     });
   });
 
-  it('surfaces archived completed cards in independent fuzzy search', async () => {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+  it('surfaces archived completed cards in independent fuzzy search ignoring active Team/Project filters', async () => {
+    useTaskViewStore.setState({ teamId: 'team-filtered', projectId: 'proj-filtered' });
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/api/v1/tasks/search')) {
         return new Response(
@@ -395,6 +397,15 @@ describe('M2 Kanban pagination, Fuzzy Search, and Card Detail Drawer', () => {
       expect(screen.getByText('Legacy Migration Archive')).toBeInTheDocument();
       expect(screen.getByText('Archived history')).toBeInTheDocument();
     });
+
+    const searchUrls = fetchSpy.mock.calls
+      .map(([input]) => String(input))
+      .filter((u) => u.includes('/api/v1/tasks/search'));
+    expect(searchUrls.length).toBeGreaterThan(0);
+    for (const u of searchUrls) {
+      expect(u).not.toContain('team_id=');
+      expect(u).not.toContain('project_id=');
+    }
   });
 
   it('enforces admin_readonly in TaskDetailDrawer and renders bilingual system_event audit snapshots', async () => {
@@ -452,6 +463,41 @@ describe('M2 Kanban pagination, Fuzzy Search, and Card Detail Drawer', () => {
         sender_role_snapshot: 'creator',
         created_at: '2026-12-15T02:00:00Z',
       },
+      {
+        id: 'm-2',
+        task_id: 'task-1',
+        seq: 2,
+        kind: 'assignment_notice',
+        reply_mode: 'none',
+        content: '',
+        links: [],
+        mentions: [{ account_id: 'acc-2', name_snapshot: 'Taylor' }],
+        event_type: null,
+        event_payload: null,
+        sender_id: 'acc-1',
+        sender_name_snapshot: 'Alex',
+        sender_kind_snapshot: 'human',
+        sender_role_snapshot: 'creator',
+        created_at: '2026-12-15T02:05:00Z',
+      },
+      {
+        id: 'm-3',
+        task_id: 'task-1',
+        seq: 3,
+        kind: 'plain',
+        reply_mode: 'none',
+        content: 'Sensitive retracted note',
+        links: [],
+        mentions: [],
+        event_type: null,
+        event_payload: null,
+        sender_id: 'acc-1',
+        sender_name_snapshot: 'Alex',
+        sender_kind_snapshot: 'human',
+        sender_role_snapshot: 'creator',
+        recalled_at: '2026-12-15T02:06:00Z',
+        created_at: '2026-12-15T02:05:30Z',
+      },
     ];
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
@@ -483,11 +529,16 @@ describe('M2 Kanban pagination, Fuzzy Search, and Card Detail Drawer', () => {
     expect(screen.getByRole('link', { name: 'spec' })).toHaveAttribute('href', 'https://example.com/');
     expect(screen.queryByRole('link', { name: 'bad' })).toBeNull();
 
-    // Audit timeline renders structured system_event with frozen Agent snapshot
+    // Audit timeline renders structured system_event, assignment_notice with mentions, and recalled placeholder
     expect(screen.getByText('Release Bot (Former)')).toBeInTheDocument();
     expect(
       screen.getByText('Release Bot (Former) changed deadline from 2026-12-18 to 2026-12-22.'),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText('Assigned this task to @Taylor (awaiting acknowledgment).'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('This message was recalled.')).toBeInTheDocument();
+    expect(screen.queryByText('Sensitive retracted note')).not.toBeInTheDocument();
   });
 
   it('shows advance-only start date control for Owner/Participant on unstarted task', async () => {
