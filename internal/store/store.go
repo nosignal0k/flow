@@ -1,0 +1,114 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/nosignal0k/flow/internal/domain/model"
+)
+
+var (
+	ErrNotFound           = errors.New("record not found")
+	ErrConflict           = errors.New("record already exists")
+	ErrAlreadyInitialized = errors.New("instance already initialized")
+	ErrInviteUsed         = errors.New("invite link already used")
+	ErrInviteRevoked      = errors.New("invite link revoked")
+	ErrInviteExpired      = errors.New("invite link expired")
+)
+
+type AccountFilter struct {
+	Kind       *model.AccountKind
+	Status     *model.AccountStatus
+	Query      string
+	OnlyIDs    []uuid.UUID // When non-nil, restrict results to this ID set
+	RestrictID bool        // True when OnlyIDs restriction is active (even if empty)
+}
+
+type AgentRecord struct {
+	Account          model.Account
+	OwnerDisplayName string
+	TeamIDs          []uuid.UUID
+	ProjectIDs       []uuid.UUID
+}
+
+// Store defines the persistence contract implemented by pgstore (PostgreSQL 16) and memstore (tests).
+type Store interface {
+	Ping(ctx context.Context) error
+
+	// Setup / instance settings
+	GetInstanceSettings(ctx context.Context) (model.InstanceSettings, error)
+	InitializeInstance(ctx context.Context, admin model.Account, defaultTZ string, initializedAt time.Time) (model.Account, model.InstanceSettings, error)
+
+	// Accounts
+	GetAccountByID(ctx context.Context, id uuid.UUID) (model.Account, error)
+	GetAccountByIdentifier(ctx context.Context, identifier string) (model.Account, error)
+	ListAccounts(ctx context.Context, filter AccountFilter) ([]model.Account, error)
+	UpdateAccountProfile(ctx context.Context, id uuid.UUID, displayName *string, locale *model.Locale, theme *model.Theme) (model.Account, error)
+	UpdateAccountPassword(ctx context.Context, id uuid.UUID, passwordHash string, keepSessionID *uuid.UUID, now time.Time) error
+	SetAccountStatus(ctx context.Context, id uuid.UUID, status model.AccountStatus, now time.Time) (model.Account, error)
+	AccountHoldsActiveAdminRole(ctx context.Context, accountID uuid.UUID) (bool, error)
+	ListAdminScope(ctx context.Context, accountID uuid.UUID) (teamIDs []uuid.UUID, projectIDs []uuid.UUID, err error)
+	ListVisibleAccountIDsForMember(ctx context.Context, accountID uuid.UUID) ([]uuid.UUID, error)
+	IsAnyTeamAdmin(ctx context.Context, accountID uuid.UUID) (bool, error)
+
+	// Web Sessions
+	CreateWebSession(ctx context.Context, sess model.WebSession) error
+	GetActiveWebSessionByHash(ctx context.Context, tokenHash string, now time.Time) (model.WebSession, model.Account, error)
+	RevokeWebSession(ctx context.Context, sessionID uuid.UUID, now time.Time) error
+	RevokeAllWebSessionsForAccount(ctx context.Context, accountID uuid.UUID, now time.Time) error
+
+	// API Tokens (personal & agent)
+	CreateAPIToken(ctx context.Context, tok model.APIToken) error
+	GetActiveAPITokenByHash(ctx context.Context, tokenHash string, now time.Time) (model.APIToken, model.Account, error)
+	ListAPITokensByAccount(ctx context.Context, accountID uuid.UUID) ([]model.APIToken, error)
+	RevokeAPIToken(ctx context.Context, tokenID, accountID uuid.UUID, now time.Time) error
+
+	// OAuth Identities
+	GetOAuthIdentityByProviderSubject(ctx context.Context, provider model.OAuthProvider, subject string) (model.OAuthIdentity, model.Account, error)
+	ListOAuthIdentitiesByAccount(ctx context.Context, accountID uuid.UUID) ([]model.OAuthIdentity, error)
+	CreateOAuthIdentity(ctx context.Context, ident model.OAuthIdentity) error
+	DeleteOAuthIdentity(ctx context.Context, id, accountID uuid.UUID) error
+
+	// Invites
+	CreateInviteLink(ctx context.Context, inv model.InviteLink) error
+	ListInviteLinks(ctx context.Context) ([]model.InviteLink, error)
+	GetInviteLinkByHash(ctx context.Context, tokenHash string) (model.InviteLink, error)
+	RevokeInviteLink(ctx context.Context, id uuid.UUID, now time.Time) error
+	ConsumeInviteAndCreateAccount(ctx context.Context, tokenHash string, acc model.Account, oauthIdent *model.OAuthIdentity, now time.Time) (model.Account, model.InviteLink, error)
+
+	// Agents
+	CreateAgent(ctx context.Context, agent model.Account, teamIDs []uuid.UUID, projectIDs []uuid.UUID) (AgentRecord, error)
+	GetAgentRecord(ctx context.Context, agentID uuid.UUID) (AgentRecord, error)
+	ListAgents(ctx context.Context, ownerFilter *uuid.UUID, viewerID uuid.UUID, isGlobalAdmin bool) ([]AgentRecord, error)
+	DisableAgentGlobally(ctx context.Context, agentID uuid.UUID, now time.Time) (AgentRecord, error)
+	EnableAgentGlobally(ctx context.Context, agentID uuid.UUID) (AgentRecord, error)
+
+	// Teams
+	CreateTeam(ctx context.Context, team model.Team) (model.Team, error)
+	GetTeam(ctx context.Context, teamID uuid.UUID) (model.Team, error)
+	ListTeamsForAccount(ctx context.Context, accountID uuid.UUID, isGlobalAdmin bool) ([]model.Team, error)
+	UpdateTeam(ctx context.Context, teamID uuid.UUID, name *string, timezone *string, adminAccountID *uuid.UUID) (model.Team, error)
+	IsTeamMember(ctx context.Context, teamID, accountID uuid.UUID) (bool, error)
+	IsProjectAdminInTeam(ctx context.Context, teamID, accountID uuid.UUID) (bool, error)
+	ListTeamMembers(ctx context.Context, teamID uuid.UUID) ([]model.TeamMember, error)
+	AddTeamMember(ctx context.Context, teamID, accountID uuid.UUID, now time.Time) (model.TeamMember, error)
+	RemoveTeamMember(ctx context.Context, teamID, accountID uuid.UUID, now time.Time) error
+
+	// Projects
+	CreateProject(ctx context.Context, proj model.Project) (model.Project, error)
+	GetProject(ctx context.Context, projectID uuid.UUID) (model.Project, error)
+	ListProjectsByTeam(ctx context.Context, teamID uuid.UUID, accountID uuid.UUID, isGlobalOrTeamAdmin bool) ([]model.Project, error)
+	ListAccessibleProjects(ctx context.Context, accountID uuid.UUID, isGlobalAdmin bool, teamIDFilter *uuid.UUID) ([]model.Project, error)
+	UpdateProject(ctx context.Context, projectID uuid.UUID, name *string, description *string, adminAccountID *uuid.UUID) (model.Project, error)
+	IsProjectMember(ctx context.Context, projectID, accountID uuid.UUID) (bool, error)
+	ListProjectMembers(ctx context.Context, projectID uuid.UUID) ([]model.ProjectMember, error)
+	AddProjectMember(ctx context.Context, projectID, accountID uuid.UUID, now time.Time) (model.ProjectMember, error)
+	RemoveProjectMember(ctx context.Context, projectID, accountID uuid.UUID, now time.Time) error
+
+	// Security Audit Logs
+	WriteAuditLog(ctx context.Context, entry model.SecurityAuditLog) error
+	ListAuditLogs(ctx context.Context, limit, offset int) ([]model.SecurityAuditLog, error)
+}
