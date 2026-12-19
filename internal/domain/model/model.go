@@ -374,6 +374,71 @@ type TaskPauseInterval struct {
 	ResumedBy   *uuid.UUID
 }
 
+type TaskChecklistItem struct {
+	ID        uuid.UUID
+	TaskID    uuid.UUID
+	Title     string
+	Checked   bool
+	Position  int
+	UpdatedBy uuid.UUID
+	UpdatedAt time.Time
+}
+
+type TaskMember struct {
+	TaskID      uuid.UUID
+	AccountID   uuid.UUID
+	Username    string
+	DisplayName string
+	Kind        AccountKind
+	Status      AccountStatus
+	Roles       []CardRole
+	JoinedAt    time.Time
+}
+
+type MessageMention struct {
+	AccountID    uuid.UUID `json:"account_id"`
+	NameSnapshot string    `json:"name_snapshot"`
+}
+
+type SessionMessage struct {
+	ID                     uuid.UUID
+	TaskID                 uuid.UUID
+	Seq                    int64
+	Kind                   MessageKind
+	ReplyMode              ReplyMode
+	ParentMessageID        *uuid.UUID
+	Content                string
+	Links                  []string
+	Mentions               []MessageMention
+	EventType              *string
+	EventPayload           map[string]any
+	SenderID               *uuid.UUID
+	SenderNameSnapshot     string
+	SenderKindSnapshot     SenderKindSnapshot
+	SenderRoleSnapshot     SenderRoleSnapshot
+	ResolvedByID           *uuid.UUID
+	ResolvedByNameSnapshot *string
+	ResolvedAt             *time.Time
+	RecalledAt             *time.Time
+	RecalledBy             *uuid.UUID
+	CreatedAt              time.Time
+}
+
+type InboxItem struct {
+	ID                    uuid.UUID
+	TaskID                uuid.UUID
+	MessageID             uuid.UUID
+	RecipientID           uuid.UUID
+	ActionType            InboxActionType
+	RequesterID           *uuid.UUID
+	RequesterNameSnapshot string
+	Status                InboxItemStatus
+	StatusReason          string
+	SupersededByName      *string
+	CreatedAt             time.Time
+	ResolvedAt            *time.Time
+}
+
 type SecurityAuditLog struct {
 	ID         uuid.UUID
 	ActorID    *uuid.UUID

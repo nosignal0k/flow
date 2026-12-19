@@ -27,6 +27,14 @@ type MemStore struct {
 	projects       map[uuid.UUID]model.Project
 	projectMembers map[uuid.UUID]map[uuid.UUID]time.Time // projectID -> accountID -> joinedAt
 	auditLogs      []model.SecurityAuditLog
+
+	// M2 task tables
+	tasks          map[uuid.UUID]model.Task
+	taskMembers    map[uuid.UUID][]store.TaskMemberRow     // taskID -> rows
+	checklists     map[uuid.UUID][]model.TaskChecklistItem // taskID -> items
+	pauseIntervals map[uuid.UUID][]model.TaskPauseInterval // taskID -> intervals
+	messages       map[uuid.UUID][]model.SessionMessage    // taskID -> ordered messages
+	inboxItems     map[uuid.UUID][]model.InboxItem         // taskID -> inbox items
 }
 
 // New constructs an initialized empty MemStore.
@@ -46,6 +54,12 @@ func New() *MemStore {
 		teamMembers:    make(map[uuid.UUID]map[uuid.UUID]time.Time),
 		projects:       make(map[uuid.UUID]model.Project),
 		projectMembers: make(map[uuid.UUID]map[uuid.UUID]time.Time),
+		tasks:          make(map[uuid.UUID]model.Task),
+		taskMembers:    make(map[uuid.UUID][]store.TaskMemberRow),
+		checklists:     make(map[uuid.UUID][]model.TaskChecklistItem),
+		pauseIntervals: make(map[uuid.UUID][]model.TaskPauseInterval),
+		messages:       make(map[uuid.UUID][]model.SessionMessage),
+		inboxItems:     make(map[uuid.UUID][]model.InboxItem),
 	}
 }
 
