@@ -17,6 +17,9 @@ var (
 	ErrInviteUsed         = errors.New("invite link already used")
 	ErrInviteRevoked      = errors.New("invite link revoked")
 	ErrInviteExpired      = errors.New("invite link expired")
+	ErrRecallBlocked      = errors.New("message already handled and cannot be recalled")
+	ErrInboxItemClosed    = errors.New("inbox item is no longer pending")
+	ErrHandoverPending    = errors.New("a handover request is already pending on this task")
 )
 
 type AccountFilter struct {
@@ -71,6 +74,67 @@ type StateTransitionParams struct {
 	Now                      time.Time
 	Messages                 []model.SessionMessage
 	InboxItems               []model.InboxItem
+}
+
+type MemberUpsertOp struct {
+	AccountID      uuid.UUID
+	Role           model.CardRole
+	RemoveObserver bool
+}
+
+type InboxItemWithMessage struct {
+	Item    model.InboxItem
+	Message model.SessionMessage
+}
+
+type SupersededNotice struct {
+	ItemID      uuid.UUID
+	RecipientID uuid.UUID
+}
+
+type ReplyInboxParams struct {
+	ItemID      uuid.UUID
+	RecipientID uuid.UUID
+	ReplyMsg    model.SessionMessage
+	LateMsg     model.SessionMessage
+	AckItem     *model.InboxItem // Created for parent requester when reply wins
+	Now         time.Time
+}
+
+type ReplyInboxResult struct {
+	Message            model.SessionMessage
+	DowngradedFromRace bool
+	ResolvedByName     string
+	ParentMessageID    uuid.UUID
+	Superseded         []SupersededNotice
+	AckRecipientID     *uuid.UUID
+}
+
+type ReviewRequestParams struct {
+	Task      model.Task
+	Messages  []model.SessionMessage
+	InboxItem model.InboxItem
+}
+
+type ReviewResolveParams struct {
+	Task                     model.Task
+	InboxItemID              *uuid.UUID // Optional explicit item id; if nil, resolves any pending review item on task
+	Approve                  bool
+	ExpirePendingInboxReason string
+	Messages                 []model.SessionMessage
+	NewInboxItems            []model.InboxItem
+	Now                      time.Time
+}
+
+type HandoverResolveParams struct {
+	ItemID            uuid.UUID
+	TaskID            uuid.UUID
+	TargetID          uuid.UUID
+	Accept            bool
+	OldOwnerID        uuid.UUID
+	OldOwnerIsCreator bool
+	EventMsg          model.SessionMessage
+	Now               time.Time
 }
 
 // Store defines the persistence contract implemented by pgstore (PostgreSQL 16) and memstore (tests).
@@ -166,4 +230,21 @@ type Store interface {
 	AutoStartDueTasks(ctx context.Context, now time.Time) (int, error)
 	ListTaskMessages(ctx context.Context, taskID uuid.UUID, afterSeq int64, limit int) ([]model.SessionMessage, error)
 	ListTaskInboxItems(ctx context.Context, taskID uuid.UUID) ([]model.InboxItem, error)
+
+	// Session Chat, Recall, Inbox, Review, Handover & SSE Support (M3)
+	ListActiveGlobalAdminIDs(ctx context.Context) ([]uuid.UUID, error)
+	CreateSessionMessageAndInbox(ctx context.Context, taskID uuid.UUID, roleUpserts []MemberUpsertOp, eventsBefore []model.SessionMessage, msg model.SessionMessage, inbox []model.InboxItem, now time.Time) (model.SessionMessage, error)
+	GetSessionMessage(ctx context.Context, messageID uuid.UUID) (model.SessionMessage, error)
+	RecallSessionMessage(ctx context.Context, messageID, actorID uuid.UUID, now time.Time) (model.SessionMessage, []uuid.UUID, error)
+	ListMessageHandledFlags(ctx context.Context, taskID uuid.UUID) (map[uuid.UUID]bool, error)
+	GetInboxItem(ctx context.Context, itemID uuid.UUID) (model.InboxItem, error)
+	ListPendingInboxForAccount(ctx context.Context, recipientID uuid.UUID) ([]InboxItemWithMessage, error)
+	ListPendingInboxForTaskRecipient(ctx context.Context, taskID, recipientID uuid.UUID) ([]InboxItemWithMessage, error)
+	ReplyInboxItem(ctx context.Context, params ReplyInboxParams) (ReplyInboxResult, error)
+	AcknowledgeInboxItem(ctx context.Context, itemID, recipientID uuid.UUID, now time.Time) (model.InboxItem, error)
+	RequestReviewTx(ctx context.Context, params ReviewRequestParams) (model.SessionMessage, error)
+	ResolveReviewTx(ctx context.Context, params ReviewResolveParams) (model.Task, []model.SessionMessage, error)
+	HasPendingHandover(ctx context.Context, taskID uuid.UUID) (bool, error)
+	CreateHandoverRequestTx(ctx context.Context, taskID uuid.UUID, msg model.SessionMessage, item model.InboxItem, now time.Time) (model.SessionMessage, error)
+	ResolveHandoverTx(ctx context.Context, params HandoverResolveParams) (model.Task, model.SessionMessage, error)
 }

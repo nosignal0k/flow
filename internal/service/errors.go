@@ -30,6 +30,12 @@ const (
 	CodeStartDateLocked            = "START_DATE_LOCKED"
 	CodeStartDateAdvanceOnly       = "START_DATE_ADVANCE_ONLY"
 	CodeTaskTerminal               = "TASK_TERMINAL"
+	CodeTaskPaused                 = "TASK_PAUSED"
+	CodeRecallBlocked              = "RECALL_BLOCKED"
+	CodeInboxItemClosed            = "INBOX_ITEM_CLOSED"
+	CodeHandoverPending            = "HANDOVER_PENDING"
+	CodeMentionNotAllowed          = "MENTION_NOT_ALLOWED"
+	CodeAgentMentionRateLimited    = "AGENT_MENTION_RATE_LIMITED"
 	CodeOAuthNotLinked             = "OAUTH_NOT_LINKED"
 	CodeOAuthConflict              = "OAUTH_CONFLICT"
 	CodeLastAuthMethod             = "LAST_AUTH_METHOD"
@@ -124,6 +130,12 @@ func mapStoreErr(err error, notFoundMsg, conflictMsg string) error {
 		return newErr(http.StatusGone, CodeInviteRevoked, "invite link has been revoked")
 	case errors.Is(err, store.ErrInviteExpired):
 		return newErr(http.StatusGone, CodeInviteExpired, "invite link has expired")
+	case errors.Is(err, store.ErrRecallBlocked):
+		return newErr(http.StatusConflict, CodeRecallBlocked, "message has already been handled and cannot be recalled")
+	case errors.Is(err, store.ErrInboxItemClosed):
+		return newErr(http.StatusConflict, CodeInboxItemClosed, "inbox item is no longer pending")
+	case errors.Is(err, store.ErrHandoverPending):
+		return newErr(http.StatusConflict, CodeHandoverPending, "a handover request is already pending on this task")
 	default:
 		return &AppError{Status: http.StatusInternalServerError, Code: CodeInternalError, Detail: "internal server error", Err: err}
 	}

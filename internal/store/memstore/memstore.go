@@ -221,6 +221,7 @@ func (m *MemStore) SetAccountStatus(_ context.Context, id uuid.UUID, status mode
 				m.tokens[tid] = tok
 			}
 		}
+		m.offboardAccountFromProjectsLocked(id, nil, now)
 	} else {
 		a.DisabledAt = nil
 	}
@@ -815,17 +816,20 @@ func (m *MemStore) AddTeamMember(_ context.Context, teamID, accountID uuid.UUID,
 	}, nil
 }
 
-func (m *MemStore) RemoveTeamMember(_ context.Context, teamID, accountID uuid.UUID, _ time.Time) error {
+func (m *MemStore) RemoveTeamMember(_ context.Context, teamID, accountID uuid.UUID, now time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, exists := m.teamMembers[teamID][accountID]; !exists {
 		return store.ErrNotFound
 	}
+	projSet := make(map[uuid.UUID]bool)
 	for pid, p := range m.projects {
 		if p.TeamID == teamID {
+			projSet[pid] = true
 			delete(m.projectMembers[pid], accountID)
 		}
 	}
+	m.offboardAccountFromProjectsLocked(accountID, projSet, now)
 	delete(m.teamMembers[teamID], accountID)
 	return nil
 }
@@ -1001,12 +1005,13 @@ func (m *MemStore) AddProjectMember(_ context.Context, projectID, accountID uuid
 	}, nil
 }
 
-func (m *MemStore) RemoveProjectMember(_ context.Context, projectID, accountID uuid.UUID, _ time.Time) error {
+func (m *MemStore) RemoveProjectMember(_ context.Context, projectID, accountID uuid.UUID, now time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, exists := m.projectMembers[projectID][accountID]; !exists {
 		return store.ErrNotFound
 	}
+	m.offboardAccountFromProjectsLocked(accountID, map[uuid.UUID]bool{projectID: true}, now)
 	delete(m.projectMembers[projectID], accountID)
 	return nil
 }
