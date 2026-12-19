@@ -33,6 +33,8 @@ export const queryKeys = {
   taskMessages: (taskId: string) => ['tasks', 'messages', taskId] as const,
   inbox: (params?: { sort?: InboxSortParam; team_id?: string; project_id?: string }) =>
     ['inbox', params ?? {}] as const,
+  webhooks: (accountId?: string) => ['webhooks', { accountId: accountId ?? 'all' }] as const,
+  webhookDeliveries: (webhookId: string) => ['webhooks', webhookId, 'deliveries'] as const,
 };
 
 export function useSetupStatus() {
