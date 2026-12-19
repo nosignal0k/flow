@@ -46,6 +46,8 @@ export function formatApiError(error: unknown, t: TFunction): string {
         return t('inbox.errors.mentionNotAllowed');
       case 'AGENT_MENTION_RATE_LIMITED':
         return t('inbox.errors.agentMentionRateLimited');
+      case 'WEBHOOK_URL_BLOCKED':
+        return t('settings.webhooks.urlBlockedError');
       default:
         break;
     }

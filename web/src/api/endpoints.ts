@@ -17,6 +17,8 @@ import type {
   CreateProjectRequest,
   CreateTaskRequest,
   CreateTeamRequest,
+  CreateWebhookRequest,
+  CreateWebhookResponse,
   HealthResponse,
   InboxItemDTO,
   InboxSortParam,
@@ -25,6 +27,7 @@ import type {
   ListTaskMessagesResponse,
   ListTasksParams,
   ListTasksResponse,
+  ListWebhooksResponse,
   LoginRequest,
   OAuthProviderDTO,
   ProjectDTO,
@@ -49,7 +52,10 @@ import type {
   UpdateProjectRequest,
   UpdateTaskRequest,
   UpdateTeamRequest,
+  UpdateWebhookRequest,
+  UpdateWebhookResponse,
   ValidateInviteResponse,
+  WebhookDeliveryDTO,
 } from '@/api/types';
 
 export const api = {
@@ -336,5 +342,30 @@ export const api = {
     apiRequest<{ task: TaskDetailDTO }>(
       `/api/v1/tasks/${encodeURIComponent(taskId)}/request-handover`,
       { method: 'POST', body: data },
+    ),
+
+  // Webhooks & Delivery Logs (M4)
+  listWebhooks: (accountId?: string) =>
+    apiRequest<ListWebhooksResponse>('/api/v1/webhooks', {
+      query: accountId ? { account_id: accountId } : undefined,
+    }),
+  createWebhook: (data: CreateWebhookRequest) =>
+    apiRequest<CreateWebhookResponse>('/api/v1/webhooks', { method: 'POST', body: data }),
+  updateWebhook: (id: string, data: UpdateWebhookRequest) =>
+    apiRequest<UpdateWebhookResponse>(`/api/v1/webhooks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: data,
+    }),
+  deleteWebhook: (id: string) =>
+    apiRequest<void>(`/api/v1/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  testWebhook: (id: string) =>
+    apiRequest<{ delivery: WebhookDeliveryDTO }>(
+      `/api/v1/webhooks/${encodeURIComponent(id)}/test`,
+      { method: 'POST' },
+    ),
+  listWebhookDeliveries: (id: string, limit = 50) =>
+    apiRequest<{ deliveries: WebhookDeliveryDTO[] }>(
+      `/api/v1/webhooks/${encodeURIComponent(id)}/deliveries`,
+      { query: { limit } },
     ),
 };

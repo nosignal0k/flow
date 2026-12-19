@@ -1,4 +1,4 @@
-import { FolderKanban, Link2, ScrollText, Users, UsersRound } from 'lucide-react';
+import { FolderKanban, Link2, ScrollText, Users, UsersRound, Webhook } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import type { AuthMeResponse } from '@/api/types';
@@ -8,13 +8,14 @@ import { AuditLogsSection } from '@/features/admin/AuditLogsSection';
 import { InvitesSection } from '@/features/admin/InvitesSection';
 import { ProjectsSection } from '@/features/admin/ProjectsSection';
 import { TeamsSection } from '@/features/admin/TeamsSection';
+import { WebhooksSection } from '@/features/admin/WebhooksSection';
 import { cn } from '@/lib/cn';
 
 interface AdminPageProps {
   me: AuthMeResponse;
 }
 
-type AdminTab = 'invites' | 'teams' | 'projects' | 'accounts' | 'audit';
+type AdminTab = 'invites' | 'teams' | 'projects' | 'accounts' | 'webhooks' | 'audit';
 
 export function AdminPage({ me }: AdminPageProps) {
   const { t } = useTranslation();
@@ -36,6 +37,9 @@ export function AdminPage({ me }: AdminPageProps) {
       : []),
     ...(isGlobalAdmin
       ? [{ id: 'accounts' as const, label: t('admin.tabs.accounts'), icon: Users }]
+      : []),
+    ...(isGlobalAdmin
+      ? [{ id: 'webhooks' as const, label: t('admin.tabs.webhooks'), icon: Webhook }]
       : []),
     ...(isGlobalAdmin
       ? [{ id: 'audit' as const, label: t('admin.tabs.auditLogs'), icon: ScrollText }]
@@ -106,6 +110,7 @@ export function AdminPage({ me }: AdminPageProps) {
         {activeTab === 'teams' && (isGlobalAdmin || isTeamAdmin) && <TeamsSection me={me} />}
         {activeTab === 'projects' && <ProjectsSection me={me} />}
         {activeTab === 'accounts' && isGlobalAdmin && <AccountsSection me={me} />}
+        {activeTab === 'webhooks' && isGlobalAdmin && <WebhooksSection me={me} />}
         {activeTab === 'audit' && isGlobalAdmin && <AuditLogsSection />}
       </div>
     </div>

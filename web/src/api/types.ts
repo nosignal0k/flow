@@ -34,6 +34,7 @@ export type ApiErrorCode =
   | 'HANDOVER_PENDING'
   | 'MENTION_NOT_ALLOWED'
   | 'AGENT_MENTION_RATE_LIMITED'
+  | 'WEBHOOK_URL_BLOCKED'
   | 'NOT_IMPLEMENTED'
   | 'INTERNAL_ERROR';
 
@@ -545,6 +546,67 @@ export interface RequestReviewRequest {
 export interface RequestHandoverRequest {
   target_account_id: string;
   note?: string;
+}
+
+// --- Milestone 4: Webhooks & Delivery Logs ---
+
+export type WebhookDeliveryStatus = 'pending' | 'delivered' | 'failed';
+
+export interface WebhookDTO {
+  id: string;
+  account_id: string;
+  account_username: string;
+  account_display_name: string;
+  account_kind: AccountKind;
+  url: string;
+  secret_masked: string;
+  events: string[];
+  enabled: boolean;
+  created_by: string;
+  created_at: string;
+}
+
+export interface WebhookDeliveryDTO {
+  id: string;
+  webhook_id: string;
+  event_type: string;
+  payload: Record<string, unknown>;
+  status: WebhookDeliveryStatus;
+  attempt_count: number;
+  next_retry_at: string;
+  last_http_status?: number | null;
+  last_error?: string | null;
+  delivered_at?: string | null;
+  created_at: string;
+}
+
+export interface ListWebhooksResponse {
+  webhooks: WebhookDTO[];
+  supported_events: string[];
+}
+
+export interface CreateWebhookRequest {
+  account_id?: string;
+  url: string;
+  events: string[];
+  enabled?: boolean;
+}
+
+export interface CreateWebhookResponse {
+  webhook: WebhookDTO;
+  secret: string;
+}
+
+export interface UpdateWebhookRequest {
+  url?: string;
+  events?: string[];
+  enabled?: boolean;
+  rotate_secret?: boolean;
+}
+
+export interface UpdateWebhookResponse {
+  webhook: WebhookDTO;
+  secret?: string | null;
 }
 
 export interface ListTasksParams {

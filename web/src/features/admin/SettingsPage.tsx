@@ -1,17 +1,19 @@
-import { Bot, KeyRound, User } from 'lucide-react';
+import { Bot, KeyRound, Terminal, User, Webhook } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import type { AuthMeResponse } from '@/api/types';
+import { AgentIntegrationsSection } from '@/features/admin/AgentIntegrationsSection';
 import { AgentsSection } from '@/features/admin/AgentsSection';
 import { ProfileSection } from '@/features/admin/ProfileSection';
 import { TokensSection } from '@/features/admin/TokensSection';
+import { WebhooksSection } from '@/features/admin/WebhooksSection';
 import { cn } from '@/lib/cn';
 
 interface SettingsPageProps {
   me: AuthMeResponse;
 }
 
-type SettingsTab = 'profile' | 'agents' | 'tokens';
+type SettingsTab = 'profile' | 'agents' | 'tokens' | 'webhooks' | 'integrations';
 
 export function SettingsPage({ me }: SettingsPageProps) {
   const { t } = useTranslation();
@@ -21,6 +23,8 @@ export function SettingsPage({ me }: SettingsPageProps) {
     { id: 'profile', label: t('settings.tabs.profile'), icon: User },
     { id: 'agents', label: t('settings.tabs.agents'), icon: Bot },
     { id: 'tokens', label: t('settings.tabs.tokens'), icon: KeyRound },
+    { id: 'webhooks', label: t('settings.tabs.webhooks'), icon: Webhook },
+    { id: 'integrations', label: t('settings.tabs.integrations'), icon: Terminal },
   ];
 
   const requestedTab = searchParams.get('tab') as SettingsTab | null;
@@ -74,6 +78,8 @@ export function SettingsPage({ me }: SettingsPageProps) {
         {activeTab === 'profile' && <ProfileSection me={me} />}
         {activeTab === 'agents' && <AgentsSection me={me} />}
         {activeTab === 'tokens' && <TokensSection me={me} />}
+        {activeTab === 'webhooks' && <WebhooksSection me={me} />}
+        {activeTab === 'integrations' && <AgentIntegrationsSection />}
       </div>
     </div>
   );
