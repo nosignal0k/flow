@@ -383,10 +383,10 @@ func TestEndToEndM1AuthCSRFBearerAndOrgAPI(t *testing.T) {
 		t.Fatalf("non-admin audit-logs expected 403, got %d", rec.Code)
 	}
 
-	// Setup restore M1 stub returns 501 NOT_IMPLEMENTED
-	rec = doJSON(t, srv, http.MethodPost, "/api/v1/setup/restore", nil)
-	if rec.Code != http.StatusNotImplemented || !strings.Contains(rec.Body.String(), `"NOT_IMPLEMENTED"`) {
-		t.Fatalf("setup/restore expected 501 NOT_IMPLEMENTED, got %d: %s", rec.Code, rec.Body.String())
+	// Setup restore init-only lock rejects already-initialized instance with 409 INSTANCE_ALREADY_INITIALIZED
+	rec = doJSON(t, srv, http.MethodPost, "/api/v1/setup/restore", map[string]any{})
+	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), `"INSTANCE_ALREADY_INITIALIZED"`) {
+		t.Fatalf("setup/restore on initialized instance expected 409 INSTANCE_ALREADY_INITIALIZED, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// Logout revokes Bob's session immediately

@@ -49,6 +49,8 @@ func defaultCodeForStatus(status int) string {
 		return service.CodeConflict
 	case http.StatusUnprocessableEntity, http.StatusBadRequest:
 		return service.CodeValidationError
+	case http.StatusRequestEntityTooLarge:
+		return service.CodeBackupTooLarge
 	case http.StatusTooManyRequests:
 		return service.CodeRateLimited
 	case http.StatusNotImplemented:
@@ -187,7 +189,7 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 	s.router = r
 	s.api = humachi.New(r, humaCfg)
 
-	// Register M1, M2, M3 & M4 routes
+	// Register M1, M2, M3, M4 & M5 routes
 	s.registerHealthAndSetupRoutes()
 	s.registerAuthRoutes()
 	s.registerInviteRoutes()
@@ -196,6 +198,7 @@ func NewServer(svc *service.Service, cfg config.Config, staticFS fs.FS) *Server 
 	s.registerTaskRoutes()
 	s.registerSessionAndInboxRoutes()
 	s.registerWebhookRoutes()
+	s.registerBackupRoutes()
 
 	// Streamable HTTP MCP server (/mcp) — strictly Bearer-authenticated
 	mcpSrv := mcp.NewServer(svc, func() ([]byte, error) {

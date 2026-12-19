@@ -47,8 +47,6 @@ type SetupInitResponse struct {
 	}
 }
 
-type SetupRestoreRequest struct{}
-
 func (s *Server) registerHealthAndSetupRoutes() {
 	healthHandler := func(ctx context.Context, _ *struct{}) (*HealthResponse, error) {
 		resp := &HealthResponse{Status: http.StatusOK}
@@ -126,20 +124,5 @@ func (s *Server) registerHealthAndSetupRoutes() {
 		resp.Body.Account = toAccountDTO(res.Account)
 		resp.Body.InitializedAt = res.InitializedAt.UTC().Format(time.RFC3339)
 		return resp, nil
-	})
-
-	huma.Register(s.api, huma.Operation{
-		OperationID: "post-setup-restore",
-		Method:      http.MethodPost,
-		Path:        "/api/v1/setup/restore",
-		Summary:     "Restore instance from JSON backup (Milestone 5)",
-		Tags:        []string{"Setup"},
-	}, func(ctx context.Context, _ *SetupRestoreRequest) (*struct{}, error) {
-		return nil, &APIError{
-			Title:  http.StatusText(http.StatusNotImplemented),
-			Status: http.StatusNotImplemented,
-			Detail: "backup restore will be implemented in Milestone 5",
-			Code:   service.CodeNotImplemented,
-		}
 	})
 }

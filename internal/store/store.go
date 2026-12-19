@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/nosignal0k/flow/internal/backup"
 	"github.com/nosignal0k/flow/internal/domain/model"
 	"github.com/nosignal0k/flow/internal/webhook"
 )
@@ -259,4 +260,9 @@ type Store interface {
 	EnqueueWebhookDeliveries(ctx context.Context, accountIDs []uuid.UUID, eventType string, payload []byte, now time.Time) (int, error)
 	EnqueueSingleWebhookDelivery(ctx context.Context, webhookID uuid.UUID, eventType string, payload []byte, now time.Time) (model.WebhookDelivery, error)
 	ListWebhookDeliveries(ctx context.Context, webhookID uuid.UUID, limit int) ([]model.WebhookDelivery, error)
+
+	// Readable UTF-8 JSON Backup & Atomic Restore (M5)
+	GetBackupSummary(ctx context.Context) (backup.Counts, error)
+	ExportSnapshot(ctx context.Context) (backup.Data, error)
+	RestoreSnapshot(ctx context.Context, data backup.Data, force bool) error
 }
