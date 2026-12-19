@@ -48,6 +48,20 @@ export function formatApiError(error: unknown, t: TFunction): string {
         return t('inbox.errors.agentMentionRateLimited');
       case 'WEBHOOK_URL_BLOCKED':
         return t('settings.webhooks.urlBlockedError');
+      case 'INVALID_CREDENTIALS':
+        return t('auth.invalidCredentials');
+      case 'INSTANCE_ALREADY_INITIALIZED':
+        return t('setup.errors.alreadyInitialized');
+      case 'BACKUP_INVALID':
+        return t('setup.errors.backupInvalid');
+      case 'BACKUP_CHECKSUM_MISMATCH':
+        return t('setup.errors.backupChecksumMismatch');
+      case 'BACKUP_REDACTED_NOT_RESTORABLE':
+        return t('setup.errors.backupRedacted');
+      case 'BACKUP_VERSION_UNSUPPORTED':
+        return t('setup.errors.backupVersionUnsupported');
+      case 'BACKUP_TOO_LARGE':
+        return t('setup.errors.backupTooLarge');
       default:
         break;
     }

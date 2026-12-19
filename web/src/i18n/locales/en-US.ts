@@ -171,16 +171,32 @@ const enUS = {
     restoreSelectedFile: 'Selected file: {{name}} ({{size}})',
     restoreSummaryFormat: 'Format',
     restoreSummaryVersion: 'Backup version',
+    restoreSummaryAppVersion: 'App version',
     restoreSummaryMode: 'Mode',
     restoreSummaryExported: 'Exported at',
+    restoreSummaryCountsTitle: 'Records included in backup',
     restoreInvalidJson: 'The selected file is not valid JSON.',
     restoreInvalidFormat: 'This file is not recognized as a flow backup.',
+    restoreFileTooLarge: 'The selected backup exceeds the 64 MiB upload limit.',
     restoreRedactedWarning:
-      'This is a redacted backup. Password hashes and API tokens are stripped and cannot be restored for live authentication.',
+      'This is a redacted backup. Password hashes, API token hashes, and webhook secrets were scrubbed and cannot be restored for live authentication.',
     restoreButton: 'Restore instance',
     restoring: 'Restoring...',
+    restoreSuccessTitle: 'Instance restored from backup',
+    restoreSuccessDesc:
+      'All accounts, teams, tasks, sessions, and Inbox items were restored atomically. Sign in with your original credentials.',
     restoreMilestoneNotice:
-      'Automated JSON restore endpoint ships in Milestone 5. You can inspect backup metadata here now, or initialize a fresh instance.',
+      'Automated JSON restore endpoint is not enabled on this server build.',
+    errors: {
+      alreadyInitialized: 'This instance is already initialized and cannot be overwritten via Setup.',
+      backupInvalid: 'Backup JSON is malformed or fails referential integrity checks.',
+      backupChecksumMismatch:
+        'Backup SHA-256 checksum verification failed. The file may be corrupted or modified.',
+      backupRedacted: 'Redacted backups cannot be restored. Export a full backup instead.',
+      backupVersionUnsupported:
+        'This backup format version is not supported by the current flow server.',
+      backupTooLarge: 'Backup file exceeds the maximum allowed size (64 MiB).',
+    },
   },
   invite: {
     title: 'Join flow workspace',
@@ -462,7 +478,54 @@ const enUS = {
       projects: 'Projects',
       accounts: 'Accounts',
       webhooks: 'Webhooks',
+      backup: 'Backup & Migration',
       auditLogs: 'Audit logs',
+    },
+    backup: {
+      title: 'Backup & Cold Migration',
+      subtitle:
+        'Export human-readable UTF-8 JSON snapshots for lossless cross-server migration or safe archival.',
+      summaryTitle: 'Current instance records',
+      formatMeta: 'Format v{{version}} ({{appVersion}})',
+      counts: {
+        accounts: 'Accounts',
+        teams: 'Teams',
+        projects: 'Projects',
+        tasks: 'Tasks',
+        session_messages: 'Session messages',
+        inbox_items: 'Inbox items',
+        webhooks: 'Webhooks',
+      },
+      exportFullTitle: 'Full migration backup (.json)',
+      exportFullDesc:
+        'Includes password hashes, API token hashes, OAuth bindings, webhook secrets, pause intervals, and original recalled message text for 1:1 lossless restore.',
+      exportFullSecurityNote:
+        'Store full backups securely. Anyone holding this file can inspect sensitive hashes, webhook secrets, and all workspace history.',
+      exportFullButton: 'Export full backup',
+      exportRedactedTitle: 'Redacted readable archive (.json)',
+      exportRedactedDesc:
+        'Scrubs password hashes, token hashes, invite hashes, and webhook secrets. Safe for auditing or offline reading; cannot restore login credentials.',
+      exportRedactedButton: 'Export redacted backup',
+      exporting: 'Exporting...',
+      exportSuccess: 'Downloaded {{filename}}.',
+      reauthTitle: 'Confirm password to export full backup',
+      reauthDesc:
+        'Full backups contain credential hashes and webhook secrets. Enter your current password to verify your identity.',
+      reauthPasswordLabel: 'Current password',
+      reauthConfirmButton: 'Verify & download',
+      migrationTitle: 'Dual-track cold migration guide',
+      trackATitle: 'Track A — Readable JSON migration (cross-arch & cross-version)',
+      trackASteps: [
+        'Export a full backup (.json) here or via CLI: docker compose exec -T flow /flow export --mode=full > flow-backup.json',
+        'Back up your .env file (especially OIDC/OAuth client settings) and shut down the old server.',
+        'Start flow on the new server and upload the .json file in the Setup Wizard "Restore from backup" tab (or run /flow import < flow-backup.json).',
+      ],
+      trackBTitle: 'Track B — Same-architecture cold directory move',
+      trackBSteps: [
+        'Run ./deploy/scripts/pack-deploy.sh on the old server (automatically stops PostgreSQL cleanly before archiving docker-compose.yml, .env, and ./data/postgres).',
+        'Transfer the generated .tar.gz and .sha256 files to the new server of the same CPU architecture (x86_64 or ARM64).',
+        'Verify SHA-256, extract, and run docker compose up -d.',
+      ],
     },
     auditLogs: {
       title: 'Security audit logs',

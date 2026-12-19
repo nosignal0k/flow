@@ -35,6 +35,7 @@ export const queryKeys = {
     ['inbox', params ?? {}] as const,
   webhooks: (accountId?: string) => ['webhooks', { accountId: accountId ?? 'all' }] as const,
   webhookDeliveries: (webhookId: string) => ['webhooks', webhookId, 'deliveries'] as const,
+  backupSummary: ['admin', 'backup', 'summary'] as const,
 };
 
 export function useSetupStatus() {

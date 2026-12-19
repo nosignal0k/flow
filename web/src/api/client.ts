@@ -124,3 +124,82 @@ export function buildOAuthStartUrl(
 ): string {
   return buildUrl(`/api/v1/auth/oauth/${encodeURIComponent(provider)}/start`, params);
 }
+
+function extractDispositionFilename(header: string | null, fallback: string): string {
+  if (!header) return fallback;
+  const utf8Match = /filename\*=UTF-8''([^;]+)/i.exec(header);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1].trim());
+    } catch {
+      return utf8Match[1].trim();
+    }
+  }
+  const plainMatch = /filename="?([^";]+)"?/i.exec(header);
+  if (plainMatch?.[1]) {
+    return plainMatch[1].trim();
+  }
+  return fallback;
+}
+
+/**
+ * Executes a mutating JSON request that returns a downloadable file (e.g. readable JSON backup).
+ */
+export async function apiDownloadFile(
+  path: string,
+  options: { method?: 'GET' | 'POST'; body?: unknown; fallbackFilename: string },
+): Promise<{ blob: Blob; filename: string }> {
+  const method = (options.method ?? 'POST').toUpperCase();
+  const headers = new Headers();
+  headers.set('Accept', 'application/json');
+  if (MUTATING_METHODS.has(method)) {
+    headers.set('X-Flow-CSRF', '1');
+  }
+
+  let serializedBody: BodyInit | undefined;
+  if (options.body !== undefined) {
+    headers.set('Content-Type', 'application/json');
+    serializedBody = JSON.stringify(options.body);
+  }
+
+  const response = await fetch(path, {
+    method,
+    headers,
+    body: serializedBody,
+    credentials: 'include',
+  });
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') ?? '';
+    if (contentType.includes('json')) {
+      try {
+        const parsed = (await response.json()) as Partial<ApiProblemDetail>;
+        throw new ApiError({
+          title: parsed.title ?? response.statusText,
+          status: parsed.status ?? response.status,
+          detail: parsed.detail ?? parsed.title ?? response.statusText,
+          code: parsed.code,
+          errors: parsed.errors,
+        });
+      } catch (err) {
+        if (err instanceof ApiError) {
+          throw err;
+        }
+      }
+    }
+    const text = await response.text().catch(() => '');
+    throw new ApiError({
+      title: response.statusText || 'Download Error',
+      status: response.status,
+      detail: text || response.statusText || `HTTP ${response.status}`,
+      code: response.status === 401 ? 'UNAUTHORIZED' : 'INTERNAL_ERROR',
+    });
+  }
+
+  const blob = await response.blob();
+  const filename = extractDispositionFilename(
+    response.headers.get('content-disposition'),
+    options.fallbackFilename,
+  );
+  return { blob, filename };
+}

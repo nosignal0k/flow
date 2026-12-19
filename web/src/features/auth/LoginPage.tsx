@@ -6,6 +6,7 @@ import { buildOAuthStartUrl } from '@/api/client';
 import { api } from '@/api/endpoints';
 import { formatApiError, formatOAuthQueryError } from '@/api/errors';
 import { queryKeys, useSetupStatus } from '@/api/queries';
+import type { RestoreSetupResponse } from '@/api/types';
 import { Alert } from '@/components/ui/Alert';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Input';
@@ -36,7 +37,10 @@ export function LoginPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const oauthErrorParam = searchParams.get('error');
-  const fromPath = (location.state as { from?: string } | null)?.from || '/inbox';
+  const restoredParam = searchParams.get('restored') === '1';
+  const navState = location.state as { from?: string; restored?: RestoreSetupResponse } | null;
+  const fromPath = navState?.from || '/inbox';
+  const restoredSummary = navState?.restored;
 
   const loginMutation = useMutation({
     mutationFn: api.login,
@@ -65,6 +69,20 @@ export function LoginPage() {
           </h1>
           <p className="text-[13.5px] text-[var(--ink-secondary)]">{t('auth.signInSubtitle')}</p>
         </div>
+
+        {(restoredParam || restoredSummary) && (
+          <Alert tone="success" title={t('setup.restoreSuccessTitle')}>
+            <p>{t('setup.restoreSuccessDesc')}</p>
+            {restoredSummary && (
+              <p className="mt-1 tabular-nums text-[12px] text-[var(--ink-secondary)]">
+                {t('admin.backup.counts.accounts')}: {restoredSummary.counts.accounts} /{' '}
+                {t('admin.backup.counts.teams')}: {restoredSummary.counts.teams} /{' '}
+                {t('admin.backup.counts.projects')}: {restoredSummary.counts.projects} /{' '}
+                {t('admin.backup.counts.tasks')}: {restoredSummary.counts.tasks}
+              </p>
+            )}
+          </Alert>
+        )}
 
         {oauthErrorParam && (
           <Alert tone="error" title={t('auth.oauthErrorTitle')}>
