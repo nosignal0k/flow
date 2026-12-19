@@ -1,0 +1,100 @@
+package service
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/nosignal0k/flow/internal/domain/policy"
+	"github.com/nosignal0k/flow/internal/store"
+)
+
+// Stable machine-readable error codes matching the locked M1 REST API contract.
+const (
+	CodeUnauthorized               = "UNAUTHORIZED"
+	CodeForbidden                  = "FORBIDDEN"
+	CodeNotFound                   = "NOT_FOUND"
+	CodeConflict                   = "CONFLICT"
+	CodeValidationError            = "VALIDATION_ERROR"
+	CodeRateLimited                = "RATE_LIMITED"
+	CodeInstanceAlreadyInitialized = "INSTANCE_ALREADY_INITIALIZED"
+	CodeInstanceNotInitialized     = "INSTANCE_NOT_INITIALIZED"
+	CodeInviteInvalid              = "INVITE_INVALID"
+	CodeInviteExpired              = "INVITE_EXPIRED"
+	CodeInviteUsed                 = "INVITE_USED"
+	CodeInviteRevoked              = "INVITE_REVOKED"
+	CodeAdminHandoverRequired      = "ADMIN_HANDOVER_REQUIRED"
+	CodeNotTeamMember              = "NOT_TEAM_MEMBER"
+	CodeOAuthNotLinked             = "OAUTH_NOT_LINKED"
+	CodeOAuthConflict              = "OAUTH_CONFLICT"
+	CodeLastAuthMethod             = "LAST_AUTH_METHOD"
+	CodeNotImplemented             = "NOT_IMPLEMENTED"
+	CodeInternalError              = "INTERNAL_ERROR"
+)
+
+// AppError represents a structured domain/service error mapped directly to RFC 9457 responses.
+type AppError struct {
+	Status int
+	Code   string
+	Detail string
+	Err    error
+}
+
+func (e *AppError) Error() string {
+	if e.Detail != "" {
+		return e.Detail
+	}
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	return e.Code
+}
+
+func (e *AppError) Unwrap() error { return e.Err }
+
+func newErr(status int, code, detail string) *AppError {
+	return &AppError{Status: status, Code: code, Detail: detail}
+}
+
+func mapPolicyErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, policy.ErrAccountDisabled):
+		return newErr(http.StatusUnauthorized, CodeUnauthorized, "account is disabled")
+	case errors.Is(err, policy.ErrNotFound):
+		return newErr(http.StatusNotFound, CodeNotFound, "resource not found")
+	case errors.Is(err, policy.ErrAdminHandoverRequired):
+		return newErr(http.StatusConflict, CodeAdminHandoverRequired, err.Error())
+	case errors.Is(err, policy.ErrNotTeamMember):
+		return newErr(http.StatusUnprocessableEntity, CodeNotTeamMember, err.Error())
+	case errors.Is(err, policy.ErrSelfDisableForbidden):
+		return newErr(http.StatusConflict, CodeConflict, err.Error())
+	case errors.Is(err, policy.ErrForbidden):
+		return newErr(http.StatusForbidden, CodeForbidden, "insufficient permissions")
+	default:
+		return newErr(http.StatusForbidden, CodeForbidden, err.Error())
+	}
+}
+
+func mapStoreErr(err error, notFoundMsg, conflictMsg string) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		return newErr(http.StatusNotFound, CodeNotFound, notFoundMsg)
+	case errors.Is(err, store.ErrConflict):
+		return newErr(http.StatusConflict, CodeConflict, conflictMsg)
+	case errors.Is(err, store.ErrAlreadyInitialized):
+		return newErr(http.StatusConflict, CodeInstanceAlreadyInitialized, "instance is already initialized")
+	case errors.Is(err, store.ErrInviteUsed):
+		return newErr(http.StatusGone, CodeInviteUsed, "invite link has already been used")
+	case errors.Is(err, store.ErrInviteRevoked):
+		return newErr(http.StatusGone, CodeInviteRevoked, "invite link has been revoked")
+	case errors.Is(err, store.ErrInviteExpired):
+		return newErr(http.StatusGone, CodeInviteExpired, "invite link has expired")
+	default:
+		return &AppError{Status: http.StatusInternalServerError, Code: CodeInternalError, Detail: "internal server error", Err: err}
+	}
+}
