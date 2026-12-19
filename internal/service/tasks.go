@@ -529,6 +529,11 @@ func (s *Service) CreateTask(ctx context.Context, p Principal, in CreateTaskInpu
 	if err != nil {
 		return TaskDetailView{}, mapStoreErr(err, "task not found", "conflict")
 	}
+	audience := s.taskAudience(ctx, bundle)
+	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	if initRes.SendAssignmentNotice {
+		s.publishEvents([]uuid.UUID{ownerAcc.ID}, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	}
 	return s.buildTaskDetail(p.Account, bundle, now)
 }
 
@@ -729,6 +734,9 @@ func (s *Service) UpdateTask(ctx context.Context, p Principal, taskID uuid.UUID,
 	updatedBundle, err := s.store.GetTaskBundle(ctx, taskID)
 	if err != nil {
 		return TaskDetailView{}, mapStoreErr(err, "task not found", "conflict")
+	}
+	if len(events) > 0 {
+		s.publishEvents(s.taskAudience(ctx, updatedBundle), "task.updated", map[string]any{"task_id": taskID.String()})
 	}
 	return s.buildTaskDetail(p.Account, updatedBundle, now)
 }
@@ -938,6 +946,11 @@ func (s *Service) RemoveTaskMember(ctx context.Context, p Principal, taskID, acc
 	if err := s.store.RemoveTaskMember(ctx, taskID, accountID, now, ev); err != nil {
 		return mapStoreErr(err, "member not found on task", "conflict")
 	}
+	s.publishEvents([]uuid.UUID{accountID}, "task.access_revoked", map[string]any{"task_id": taskID.String()})
+	s.publishEvents([]uuid.UUID{accountID}, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	if refreshed, err := s.store.GetTaskBundle(ctx, taskID); err == nil {
+		s.publishEvents(s.taskAudience(ctx, refreshed), "task.updated", map[string]any{"task_id": taskID.String()})
+	}
 	return nil
 }
 
@@ -1008,6 +1021,9 @@ func (s *Service) PauseTask(ctx context.Context, p Principal, taskID uuid.UUID) 
 	if err != nil {
 		return TaskDetailView{}, mapStoreErr(err, "task not found", "conflict")
 	}
+	audience := s.taskAudience(ctx, updated)
+	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -1141,6 +1157,11 @@ func (s *Service) ResumeTask(ctx context.Context, p Principal, taskID uuid.UUID)
 	if err != nil {
 		return TaskDetailView{}, mapStoreErr(err, "task not found", "conflict")
 	}
+	audience := s.taskAudience(ctx, updated)
+	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	if len(inbox) > 0 {
+		s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
+	}
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -1179,6 +1200,9 @@ func (s *Service) DirectCompleteTask(ctx context.Context, p Principal, taskID uu
 	if err != nil {
 		return TaskDetailView{}, mapStoreErr(err, "task not found", "conflict")
 	}
+	audience := s.taskAudience(ctx, updated)
+	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 
@@ -1234,6 +1258,9 @@ func (s *Service) CancelTask(ctx context.Context, p Principal, taskID uuid.UUID)
 	if err != nil {
 		return TaskDetailView{}, mapStoreErr(err, "task not found", "conflict")
 	}
+	audience := s.taskAudience(ctx, updated)
+	s.publishEvents(audience, "task.updated", map[string]any{"task_id": taskID.String()})
+	s.publishEvents(audience, "inbox.changed", map[string]any{"task_id": taskID.String()})
 	return s.buildTaskDetail(p.Account, updated, now)
 }
 

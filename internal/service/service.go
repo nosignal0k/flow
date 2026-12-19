@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -16,6 +17,11 @@ import (
 	"github.com/nosignal0k/flow/internal/domain/policy"
 	"github.com/nosignal0k/flow/internal/store"
 )
+
+// EventPublisher decouples Service from the SSE Hub transport.
+type EventPublisher interface {
+	Publish(accountIDs []uuid.UUID, eventType string, payload map[string]any)
+}
 
 var usernameRegexp = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{1,31}$`)
 
@@ -39,7 +45,13 @@ type Service struct {
 	policy *policy.PolicyEngine
 	oauth  auth.OAuthClient
 	cfg    config.Config
+	events EventPublisher
 	nowFn  func() time.Time
+
+	mentionMu          sync.Mutex
+	agentMentionWindow time.Duration
+	agentMentionLimit  int
+	agentMentionHits   map[string][]time.Time // "<taskID>:<agentID>" -> timestamps within window
 }
 
 // New constructs the core Service.
@@ -48,12 +60,90 @@ func New(st store.Store, cfg config.Config, oauthClient auth.OAuthClient) *Servi
 		oauthClient = auth.NewOAuthManager(cfg)
 	}
 	return &Service{
-		store:  st,
-		policy: policy.New(),
-		oauth:  oauthClient,
-		cfg:    cfg,
-		nowFn:  func() time.Time { return time.Now().UTC() },
+		store:              st,
+		policy:             policy.New(),
+		oauth:              oauthClient,
+		cfg:                cfg,
+		nowFn:              func() time.Time { return time.Now().UTC() },
+		agentMentionWindow: time.Minute,
+		agentMentionLimit:  6,
+		agentMentionHits:   make(map[string][]time.Time),
 	}
+}
+
+// SetEventPublisher wires the SSE Hub (optional; nil-safe).
+func (s *Service) SetEventPublisher(pub EventPublisher) {
+	s.events = pub
+}
+
+// SetAgentMentionLimit configures the sliding-window rate limit for Agent-originated @ mentions per task.
+func (s *Service) SetAgentMentionLimit(maxPerWindow int, window time.Duration) {
+	s.mentionMu.Lock()
+	defer s.mentionMu.Unlock()
+	if maxPerWindow > 0 {
+		s.agentMentionLimit = maxPerWindow
+	}
+	if window > 0 {
+		s.agentMentionWindow = window
+	}
+}
+
+func (s *Service) allowAgentMention(taskID, agentID uuid.UUID) bool {
+	s.mentionMu.Lock()
+	defer s.mentionMu.Unlock()
+	now := s.now()
+	cutoff := now.Add(-s.agentMentionWindow)
+	key := taskID.String() + ":" + agentID.String()
+	hits := s.agentMentionHits[key]
+	kept := hits[:0]
+	for _, ts := range hits {
+		if ts.After(cutoff) {
+			kept = append(kept, ts)
+		}
+	}
+	if len(kept) >= s.agentMentionLimit {
+		s.agentMentionHits[key] = kept
+		return false
+	}
+	kept = append(kept, now)
+	s.agentMentionHits[key] = kept
+	return true
+}
+
+func (s *Service) publishEvents(accountIDs []uuid.UUID, eventType string, payload map[string]any) {
+	if s.events == nil || len(accountIDs) == 0 {
+		return
+	}
+	s.events.Publish(accountIDs, eventType, payload)
+}
+
+// taskAudience returns all accounts authorized to view the given task (card members + Project/Team/Global Admins).
+func (s *Service) taskAudience(ctx context.Context, b store.TaskBundle) []uuid.UUID {
+	if s.events == nil {
+		return nil
+	}
+	seen := make(map[uuid.UUID]struct{}, len(b.Members)+4)
+	out := make([]uuid.UUID, 0, len(b.Members)+4)
+	add := func(id uuid.UUID) {
+		if id == uuid.Nil {
+			return
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			out = append(out, id)
+		}
+	}
+	for _, m := range b.Members {
+		add(m.AccountID)
+	}
+	add(b.Project.AdminAccountID)
+	add(b.Team.AdminAccountID)
+	if admins, err := s.store.ListActiveGlobalAdminIDs(ctx); err == nil {
+		for _, id := range admins {
+			add(id)
+		}
+	}
+	return out
 }
 
 // SetClock overrides the wall clock for deterministic testing.

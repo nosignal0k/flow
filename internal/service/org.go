@@ -472,6 +472,7 @@ func (s *Service) RemoveTeamMember(ctx context.Context, p Principal, teamID, acc
 	if err := s.store.RemoveTeamMember(ctx, teamID, accountID, s.now()); err != nil {
 		return mapStoreErr(err, "team member not found", "conflict")
 	}
+	s.publishEvents([]uuid.UUID{accountID}, "inbox.changed", map[string]any{})
 	s.audit(ctx, &p.Account.ID, "team.member_removed", "team", teamID.String(), meta, map[string]any{
 		"account_id": accountID.String(),
 	})
@@ -701,6 +702,7 @@ func (s *Service) RemoveProjectMember(ctx context.Context, p Principal, projectI
 	if err := s.store.RemoveProjectMember(ctx, projectID, accountID, s.now()); err != nil {
 		return mapStoreErr(err, "project member not found", "conflict")
 	}
+	s.publishEvents([]uuid.UUID{accountID}, "inbox.changed", map[string]any{})
 	s.audit(ctx, &p.Account.ID, "project.member_removed", "project", projectID.String(), meta, map[string]any{
 		"account_id": accountID.String(),
 	})
