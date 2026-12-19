@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/nosignal0k/flow/internal/backup"
 	"github.com/nosignal0k/flow/internal/domain/policy"
 	"github.com/nosignal0k/flow/internal/domain/statemachine"
 	"github.com/nosignal0k/flow/internal/store"
@@ -11,37 +12,43 @@ import (
 
 // Stable machine-readable error codes matching the locked M1/M2 REST API contracts.
 const (
-	CodeUnauthorized               = "UNAUTHORIZED"
-	CodeForbidden                  = "FORBIDDEN"
-	CodeNotFound                   = "NOT_FOUND"
-	CodeConflict                   = "CONFLICT"
-	CodeValidationError            = "VALIDATION_ERROR"
-	CodeRateLimited                = "RATE_LIMITED"
-	CodeInstanceAlreadyInitialized = "INSTANCE_ALREADY_INITIALIZED"
-	CodeInstanceNotInitialized     = "INSTANCE_NOT_INITIALIZED"
-	CodeInviteInvalid              = "INVITE_INVALID"
-	CodeInviteExpired              = "INVITE_EXPIRED"
-	CodeInviteUsed                 = "INVITE_USED"
-	CodeInviteRevoked              = "INVITE_REVOKED"
-	CodeAdminHandoverRequired      = "ADMIN_HANDOVER_REQUIRED"
-	CodeNotTeamMember              = "NOT_TEAM_MEMBER"
-	CodeNotProjectMember           = "NOT_PROJECT_MEMBER"
-	CodeInvalidTransition          = "INVALID_TRANSITION"
-	CodeStartDateLocked            = "START_DATE_LOCKED"
-	CodeStartDateAdvanceOnly       = "START_DATE_ADVANCE_ONLY"
-	CodeTaskTerminal               = "TASK_TERMINAL"
-	CodeTaskPaused                 = "TASK_PAUSED"
-	CodeRecallBlocked              = "RECALL_BLOCKED"
-	CodeInboxItemClosed            = "INBOX_ITEM_CLOSED"
-	CodeHandoverPending            = "HANDOVER_PENDING"
-	CodeMentionNotAllowed          = "MENTION_NOT_ALLOWED"
-	CodeAgentMentionRateLimited    = "AGENT_MENTION_RATE_LIMITED"
-	CodeWebhookURLBlocked          = "WEBHOOK_URL_BLOCKED"
-	CodeOAuthNotLinked             = "OAUTH_NOT_LINKED"
-	CodeOAuthConflict              = "OAUTH_CONFLICT"
-	CodeLastAuthMethod             = "LAST_AUTH_METHOD"
-	CodeNotImplemented             = "NOT_IMPLEMENTED"
-	CodeInternalError              = "INTERNAL_ERROR"
+	CodeUnauthorized                = "UNAUTHORIZED"
+	CodeInvalidCredentials          = "INVALID_CREDENTIALS"
+	CodeForbidden                   = "FORBIDDEN"
+	CodeNotFound                    = "NOT_FOUND"
+	CodeConflict                    = "CONFLICT"
+	CodeValidationError             = "VALIDATION_ERROR"
+	CodeRateLimited                 = "RATE_LIMITED"
+	CodeInstanceAlreadyInitialized  = "INSTANCE_ALREADY_INITIALIZED"
+	CodeInstanceNotInitialized      = "INSTANCE_NOT_INITIALIZED"
+	CodeInviteInvalid               = "INVITE_INVALID"
+	CodeInviteExpired               = "INVITE_EXPIRED"
+	CodeInviteUsed                  = "INVITE_USED"
+	CodeInviteRevoked               = "INVITE_REVOKED"
+	CodeAdminHandoverRequired       = "ADMIN_HANDOVER_REQUIRED"
+	CodeNotTeamMember               = "NOT_TEAM_MEMBER"
+	CodeNotProjectMember            = "NOT_PROJECT_MEMBER"
+	CodeInvalidTransition           = "INVALID_TRANSITION"
+	CodeStartDateLocked             = "START_DATE_LOCKED"
+	CodeStartDateAdvanceOnly        = "START_DATE_ADVANCE_ONLY"
+	CodeTaskTerminal                = "TASK_TERMINAL"
+	CodeTaskPaused                  = "TASK_PAUSED"
+	CodeRecallBlocked               = "RECALL_BLOCKED"
+	CodeInboxItemClosed             = "INBOX_ITEM_CLOSED"
+	CodeHandoverPending             = "HANDOVER_PENDING"
+	CodeMentionNotAllowed           = "MENTION_NOT_ALLOWED"
+	CodeAgentMentionRateLimited     = "AGENT_MENTION_RATE_LIMITED"
+	CodeWebhookURLBlocked           = "WEBHOOK_URL_BLOCKED"
+	CodeBackupInvalid               = "BACKUP_INVALID"
+	CodeBackupChecksumMismatch      = "BACKUP_CHECKSUM_MISMATCH"
+	CodeBackupRedactedNotRestorable = "BACKUP_REDACTED_NOT_RESTORABLE"
+	CodeBackupVersionUnsupported    = "BACKUP_VERSION_UNSUPPORTED"
+	CodeBackupTooLarge              = "BACKUP_TOO_LARGE"
+	CodeOAuthNotLinked              = "OAUTH_NOT_LINKED"
+	CodeOAuthConflict               = "OAUTH_CONFLICT"
+	CodeLastAuthMethod              = "LAST_AUTH_METHOD"
+	CodeNotImplemented              = "NOT_IMPLEMENTED"
+	CodeInternalError               = "INTERNAL_ERROR"
 )
 
 // AppError represents a structured domain/service error mapped directly to RFC 9457 responses.
@@ -139,5 +146,23 @@ func mapStoreErr(err error, notFoundMsg, conflictMsg string) error {
 		return newErr(http.StatusConflict, CodeHandoverPending, "a handover request is already pending on this task")
 	default:
 		return &AppError{Status: http.StatusInternalServerError, Code: CodeInternalError, Detail: "internal server error", Err: err}
+	}
+}
+
+func mapBackupErr(err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, backup.ErrChecksumMismatch):
+		return newErr(http.StatusUnprocessableEntity, CodeBackupChecksumMismatch, err.Error())
+	case errors.Is(err, backup.ErrRedactedNotRestorable):
+		return newErr(http.StatusUnprocessableEntity, CodeBackupRedactedNotRestorable, err.Error())
+	case errors.Is(err, backup.ErrVersionUnsupported):
+		return newErr(http.StatusUnprocessableEntity, CodeBackupVersionUnsupported, err.Error())
+	case errors.Is(err, backup.ErrInvalidBackup):
+		return newErr(http.StatusUnprocessableEntity, CodeBackupInvalid, err.Error())
+	default:
+		return newErr(http.StatusUnprocessableEntity, CodeBackupInvalid, err.Error())
 	}
 }

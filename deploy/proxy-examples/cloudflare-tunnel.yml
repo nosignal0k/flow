@@ -1,0 +1,38 @@
+# =============================================================================
+# flow - Cloudflare Tunnel (cloudflared) Configuration Example
+#
+# Exposes a locally bound flow instance (127.0.0.1:8080) over HTTPS with zero
+# open inbound firewall ports.
+#
+# Usage:
+#   cloudflared tunnel --config /etc/cloudflared/config.yml run <TUNNEL_NAME>
+#
+# Reminder:
+#   Set FLOW_PUBLIC_URL=https://flow.example.com and FLOW_FORCE_SECURE_COOKIE=true
+#   in deploy/.env, and keep FLOW_TRUSTED_PROXIES including 127.0.0.1/32,::1/128.
+# =============================================================================
+tunnel: <YOUR_TUNNEL_UUID>
+credentials-file: /etc/cloudflared/<YOUR_TUNNEL_UUID>.json
+
+ingress:
+  # Option A: Full Web UI + REST API + SSE + MCP on a single hostname
+  - hostname: flow.example.com
+    service: http://127.0.0.1:8080
+    originRequest:
+      connectTimeout: 10s
+      keepAliveTimeout: 90s
+      # Preserve chunked streaming for SSE (/api/v1/events) and Streamable HTTP /mcp
+      disableChunkedEncoding: false
+
+  # Option B (Optional Split): Uncomment below to expose ONLY /api/ and /mcp
+  # on a dedicated Agent hostname (place above Option A or remove Option A).
+  # - hostname: agent-api.example.com
+  #   path: ^/(api/|mcp$)
+  #   service: http://127.0.0.1:8080
+  #   originRequest:
+  #     disableChunkedEncoding: false
+  # - hostname: agent-api.example.com
+  #   service: http_status:404
+
+  # Catch-all rule required by cloudflared
+  - service: http_status:404
