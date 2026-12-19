@@ -1,0 +1,333 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  /* Core architectural surfaces (Light: Drafting Paper & Graphite) */
+  --surface-canvas: #F7F8FA;
+  --surface-primary: #FFFFFF;
+  --surface-subtle: #EEF1F5;
+  --surface-hover: #E6EBF1;
+  --surface-active: #DDE4EE;
+  --surface-elevated: #FFFFFF;
+  --surface-overlay: rgba(16, 22, 34, 0.42);
+
+  /* Structural hairlines */
+  --border-subtle: #E2E7EE;
+  --border-default: #CFD7E2;
+  --border-strong: #B1BDCD;
+  --border-focus: #0F5BD8;
+
+  /* Typography inks */
+  --ink-primary: #161B26;
+  --ink-secondary: #4D596C;
+  --ink-muted: #707D91;
+  --ink-inverse: #FFFFFF;
+
+  /* Brand accent (Cobalt Blueprint) */
+  --accent-brand: #0F5BD8;
+  --accent-brand-hover: #0B47AB;
+  --accent-brand-subtle: #EBF2FE;
+  --accent-brand-border: #BDD5FC;
+  --accent-brand-ink: #0B47AB;
+
+  /* Auth identity surface */
+  --identity-surface: #132036;
+  --identity-surface-deep: #0D1729;
+  --identity-ink: #F2F6FC;
+  --identity-muted: #9DB0CC;
+  --identity-border: rgba(148, 174, 214, 0.22);
+  --identity-grid: rgba(148, 174, 214, 0.08);
+
+  /* Semantic status */
+  --status-success: #15803D;
+  --status-success-subtle: #ECFDF3;
+  --status-success-border: #A7F3D0;
+  --status-warning: #B45309;
+  --status-warning-subtle: #FFFBEB;
+  --status-warning-border: #FDE68A;
+  --status-danger: #C81E1E;
+  --status-danger-subtle: #FEF2F2;
+  --status-danger-border: #FECACA;
+  --status-info: #0F5BD8;
+  --status-info-subtle: #EFF6FF;
+  --status-info-border: #BFDBFE;
+
+  /* Dual-theme Kanban Role Tokens (Owner Red, Creator Green, Participant Amber, Observer Blue, Admin Grey) */
+  --role-owner-bg: #FEF2F2;
+  --role-owner-border: #FECACA;
+  --role-owner-bar: #DC2626;
+  --role-owner-text: #991B1B;
+  --role-owner-badge: #FEE2E2;
+
+  --role-creator-bg: #F0FDF4;
+  --role-creator-border: #BBF7D0;
+  --role-creator-bar: #16A34A;
+  --role-creator-text: #166534;
+  --role-creator-badge: #DCFCE7;
+
+  --role-participant-bg: #FFFBEB;
+  --role-participant-border: #FDE68A;
+  --role-participant-bar: #D97706;
+  --role-participant-text: #92400E;
+  --role-participant-badge: #FEF3C7;
+
+  --role-observer-bg: #EFF6FF;
+  --role-observer-border: #BFDBFE;
+  --role-observer-bar: #2563EB;
+  --role-observer-text: #1E40AF;
+  --role-observer-badge: #DBEAFE;
+
+  --role-admin-bg: #F3F4F6;
+  --role-admin-border: #D1D5DB;
+  --role-admin-bar: #6B7280;
+  --role-admin-text: #374151;
+  --role-admin-badge: #E5E7EB;
+
+  /* Dual-theme Schedule / Timeline Tokens (Calendar & Gantt) */
+  --schedule-normal-fill: #2563EB;
+  --schedule-normal-subtle: #DBEAFE;
+  --schedule-normal-text: #FFFFFF;
+  --schedule-normal-ink: #1D4ED8;
+
+  --schedule-paused-fill: #94A3B8;
+  --schedule-paused-stripe: #CBD5E1;
+  --schedule-paused-subtle: #E2E8F0;
+  --schedule-paused-text: #1E293B;
+  --schedule-paused-ink: #475569;
+
+  --schedule-overdue-fill: #DC2626;
+  --schedule-overdue-subtle: #FEE2E2;
+  --schedule-overdue-text: #FFFFFF;
+  --schedule-overdue-ink: #B91C1C;
+  --schedule-overdue-marker: #7F1D1D;
+
+  /* Priority Tokens */
+  --priority-p0-bg: #FEE2E2;
+  --priority-p0-text: #991B1B;
+  --priority-p1-bg: #FFEDD5;
+  --priority-p1-text: #9A3412;
+  --priority-p2-bg: #DBEAFE;
+  --priority-p2-text: #1E40AF;
+  --priority-p3-bg: #E5E7EB;
+  --priority-p3-text: #374151;
+
+  /* Radii & Elevations */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-popover: 0 8px 24px -4px rgba(15, 23, 42, 0.12), 0 2px 6px -1px rgba(15, 23, 42, 0.06);
+  --shadow-dialog: 0 20px 44px -12px rgba(15, 23, 42, 0.24), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+
+  /* Typography */
+  --font-sans: "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Core architectural surfaces (Dark: Obsidian Blueprint) */
+  --surface-canvas: #0E131B;
+  --surface-primary: #141B26;
+  --surface-subtle: #1B2432;
+  --surface-hover: #222D3E;
+  --surface-active: #283549;
+  --surface-elevated: #1A2332;
+  --surface-overlay: rgba(4, 7, 13, 0.68);
+
+  /* Structural hairlines */
+  --border-subtle: #232F40;
+  --border-default: #2F3E54;
+  --border-strong: #435570;
+  --border-focus: #5B9BFF;
+
+  /* Typography inks */
+  --ink-primary: #EAF0F8;
+  --ink-secondary: #9CAEC7;
+  --ink-muted: #7487A3;
+  --ink-inverse: #0B111C;
+
+  /* Brand accent */
+  --accent-brand: #4E93FF;
+  --accent-brand-hover: #6BA6FF;
+  --accent-brand-subtle: rgba(78, 147, 255, 0.16);
+  --accent-brand-border: rgba(78, 147, 255, 0.36);
+  --accent-brand-ink: #93C5FD;
+
+  /* Auth identity surface */
+  --identity-surface: #0A1018;
+  --identity-surface-deep: #070B11;
+  --identity-ink: #EFF4FB;
+  --identity-muted: #8FA3C0;
+  --identity-border: rgba(148, 174, 214, 0.16);
+  --identity-grid: rgba(148, 174, 214, 0.06);
+
+  /* Semantic status */
+  --status-success: #4ADE80;
+  --status-success-subtle: rgba(34, 197, 94, 0.14);
+  --status-success-border: rgba(74, 222, 128, 0.30);
+  --status-warning: #FBBF24;
+  --status-warning-subtle: rgba(245, 158, 11, 0.16);
+  --status-warning-border: rgba(251, 191, 36, 0.30);
+  --status-danger: #F87171;
+  --status-danger-subtle: rgba(239, 68, 68, 0.16);
+  --status-danger-border: rgba(248, 113, 113, 0.32);
+  --status-info: #60A5FA;
+  --status-info-subtle: rgba(59, 130, 246, 0.16);
+  --status-info-border: rgba(96, 165, 250, 0.32);
+
+  /* Dual-theme Kanban Role Tokens (Dark mode calibrated for WCAG AA) */
+  --role-owner-bg: rgba(220, 38, 38, 0.14);
+  --role-owner-border: rgba(248, 113, 113, 0.28);
+  --role-owner-bar: #F87171;
+  --role-owner-text: #FCA5A5;
+  --role-owner-badge: rgba(220, 38, 38, 0.24);
+
+  --role-creator-bg: rgba(22, 163, 74, 0.14);
+  --role-creator-border: rgba(74, 222, 128, 0.28);
+  --role-creator-bar: #4ADE80;
+  --role-creator-text: #86EFAC;
+  --role-creator-badge: rgba(22, 163, 74, 0.24);
+
+  --role-participant-bg: rgba(217, 119, 6, 0.16);
+  --role-participant-border: rgba(251, 191, 36, 0.28);
+  --role-participant-bar: #FBBF24;
+  --role-participant-text: #FDE68A;
+  --role-participant-badge: rgba(217, 119, 6, 0.24);
+
+  --role-observer-bg: rgba(37, 99, 235, 0.16);
+  --role-observer-border: rgba(96, 165, 250, 0.28);
+  --role-observer-bar: #60A5FA;
+  --role-observer-text: #BFDBFE;
+  --role-observer-badge: rgba(37, 99, 235, 0.24);
+
+  --role-admin-bg: rgba(148, 163, 184, 0.12);
+  --role-admin-border: rgba(148, 163, 184, 0.24);
+  --role-admin-bar: #94A3B8;
+  --role-admin-text: #CBD5E1;
+  --role-admin-badge: rgba(148, 163, 184, 0.20);
+
+  /* Dual-theme Schedule / Timeline Tokens */
+  --schedule-normal-fill: #3B82F6;
+  --schedule-normal-subtle: rgba(59, 130, 246, 0.24);
+  --schedule-normal-text: #F8FAFC;
+  --schedule-normal-ink: #93C5FD;
+
+  --schedule-paused-fill: #475569;
+  --schedule-paused-stripe: #64748B;
+  --schedule-paused-subtle: rgba(100, 116, 139, 0.28);
+  --schedule-paused-text: #E2E8F0;
+  --schedule-paused-ink: #94A3B8;
+
+  --schedule-overdue-fill: #EF4444;
+  --schedule-overdue-subtle: rgba(239, 68, 68, 0.24);
+  --schedule-overdue-text: #FEF2F2;
+  --schedule-overdue-ink: #FCA5A5;
+  --schedule-overdue-marker: #FECACA;
+
+  /* Priority Tokens */
+  --priority-p0-bg: rgba(239, 68, 68, 0.22);
+  --priority-p0-text: #FCA5A5;
+  --priority-p1-bg: rgba(249, 115, 22, 0.22);
+  --priority-p1-text: #FDBA74;
+  --priority-p2-bg: rgba(59, 130, 246, 0.22);
+  --priority-p2-text: #93C5FD;
+  --priority-p3-bg: rgba(148, 163, 184, 0.20);
+  --priority-p3-text: #CBD5E1;
+
+  --shadow-popover: 0 12px 28px -4px rgba(0, 0, 0, 0.48), 0 2px 8px -1px rgba(0, 0, 0, 0.36);
+  --shadow-dialog: 0 24px 56px -12px rgba(0, 0, 0, 0.64), 0 4px 16px -2px rgba(0, 0, 0, 0.42);
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--border-subtle);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--surface-canvas);
+    color: var(--ink-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--border-focus);
+    outline-offset: 2px;
+  }
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Blueprint drafting grid for Auth / Setup identity side panel */
+.bg-blueprint-grid {
+  background-color: var(--identity-surface);
+  background-image:
+    linear-gradient(to right, var(--identity-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--identity-grid) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Hatch pattern for historical paused schedule segments (color-blind accessible) */
+.bg-schedule-paused-hatch {
+  background-color: var(--schedule-paused-fill);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--schedule-paused-fill),
+    var(--schedule-paused-fill) 5px,
+    var(--schedule-paused-stripe) 5px,
+    var(--schedule-paused-stripe) 10px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

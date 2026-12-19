@@ -1,0 +1,79 @@
+import type { TFunction } from 'i18next';
+import { isApiError } from '@/api/client';
+
+export function formatApiError(error: unknown, t: TFunction): string {
+  if (isApiError(error)) {
+    switch (error.code) {
+      case 'INVITE_USED':
+        return t('invite.invalidReasonUsed');
+      case 'INVITE_EXPIRED':
+        return t('invite.invalidReasonExpired');
+      case 'INVITE_REVOKED':
+        return t('invite.invalidReasonRevoked');
+      case 'INVITE_INVALID':
+        return t('invite.invalidReasonNotFound');
+      case 'OAUTH_NOT_LINKED':
+        return t('auth.oauthNotLinked');
+      case 'OAUTH_CONFLICT':
+        return t('auth.oauthConflict');
+      case 'LAST_AUTH_METHOD':
+        return t('auth.lastAuthMethod');
+      case 'RATE_LIMITED':
+        return t('auth.rateLimited');
+      case 'NOT_TEAM_MEMBER':
+        return t('auth.notTeamMember');
+      case 'ADMIN_HANDOVER_REQUIRED':
+        return t('auth.adminHandoverRequired');
+      default:
+        break;
+    }
+
+    if (error.errors && error.errors.length > 0) {
+      const details = error.errors.map((e) => e.message).filter(Boolean);
+      if (details.length > 0) {
+        return details.join('; ');
+      }
+    }
+
+    if (error.detail) {
+      return error.detail;
+    }
+    if (error.title) {
+      return error.title;
+    }
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return t('common.unexpectedError');
+}
+
+export function formatOAuthQueryError(code: string, t: TFunction): string {
+  const normalized = code.toLowerCase();
+  switch (normalized) {
+    case 'oauth_not_linked':
+      return t('auth.oauthNotLinked');
+    case 'oauth_conflict':
+    case 'conflict':
+      return t('auth.oauthConflict');
+    case 'oauth_failed':
+    case 'error':
+      return t('auth.oauthFailed');
+    case 'account_disabled':
+      return t('auth.accountDisabled');
+    case 'username_conflict':
+      return t('auth.usernameConflict');
+    case 'invite_used':
+      return t('invite.invalidReasonUsed');
+    case 'invite_expired':
+      return t('invite.invalidReasonExpired');
+    case 'invite_revoked':
+      return t('invite.invalidReasonRevoked');
+    case 'invite_invalid':
+      return t('invite.invalidReasonNotFound');
+    default:
+      return code;
+  }
+}
