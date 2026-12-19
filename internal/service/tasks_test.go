@@ -407,10 +407,26 @@ func TestAutoStartByTeamTimezoneKanbanPaginationAndFuzzySearch(t *testing.T) {
 	}
 
 	// Advance to 16:30 UTC (Dec 20 00:30 Shanghai, still Dec 19 11:30 NY)
+	// Calling ListTaskMessages directly (parallel read path) must lazily auto-start Shanghai task and return task.auto_started!
 	f.now = time.Date(2026, 12, 19, 16, 30, 0, 0, time.UTC)
+	shMsgs, err := f.svc.ListTaskMessages(ctx, f.aliceP, shTask.Summary.Bundle.Task.ID, 0, 50)
+	if err != nil {
+		t.Fatalf("ListTaskMessages SH: %v", err)
+	}
+	foundAutoStart := false
+	for _, m := range shMsgs {
+		if m.EventType != nil && *m.EventType == "task.auto_started" && m.SenderKindSnapshot == model.SenderKindSystem {
+			foundAutoStart = true
+		}
+	}
+	if !foundAutoStart {
+		t.Fatalf("expected ListTaskMessages lazy auto-start to include task.auto_started, got %+v", shMsgs)
+	}
+
+	// Explicit scheduler call now finds 0 remaining due tasks (idempotent)
 	startedCount, err := f.svc.AutoStartDueTasks(ctx)
-	if err != nil || startedCount != 1 {
-		t.Fatalf("expected exactly 1 task auto-started (Shanghai), got count=%d err=%v", startedCount, err)
+	if err != nil || startedCount != 0 {
+		t.Fatalf("expected 0 remaining tasks to auto-start, got count=%d err=%v", startedCount, err)
 	}
 
 	shAfter, _ := f.svc.GetTaskDetail(ctx, f.aliceP, shTask.Summary.Bundle.Task.ID)

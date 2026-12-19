@@ -744,7 +744,7 @@ func (s *PGStore) AutoStartDueTasks(ctx context.Context, now time.Time) (int, er
 		JOIN projects p ON p.id = tk.project_id
 		JOIN teams t ON t.id = p.team_id
 		WHERE tk.status = 'unstarted'
-		  AND tk.planned_start_date <= ($1 AT TIME ZONE t.timezone)::DATE
+		  AND tk.planned_start_date <= ($1::timestamptz AT TIME ZONE t.timezone)::DATE
 		FOR UPDATE OF tk SKIP LOCKED
 	`, now)
 	if err != nil {

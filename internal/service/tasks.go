@@ -1563,6 +1563,7 @@ func (s *Service) ListTasksTimeline(ctx context.Context, p Principal, in ListTim
 
 // ListTaskMessages returns the card's session audit timeline (readable by card members and admin_readonly grey-card viewers).
 func (s *Service) ListTaskMessages(ctx context.Context, p Principal, taskID uuid.UUID, afterSeq int64, limit int) ([]model.SessionMessage, error) {
+	_, _ = s.AutoStartDueTasks(ctx)
 	b, err := s.store.GetTaskBundle(ctx, taskID)
 	if err != nil {
 		return nil, mapStoreErr(err, "task not found", "conflict")
