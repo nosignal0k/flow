@@ -85,6 +85,44 @@ func (s *Service) ListAccounts(ctx context.Context, p Principal, kind *model.Acc
 	return accounts, nil
 }
 
+func (s *Service) collectMemberTaskIDs(ctx context.Context, accountID uuid.UUID, teamID, projectID *uuid.UUID) []uuid.UUID {
+	if s.events == nil {
+		return nil
+	}
+	bundles, err := s.store.ListAccessibleTasks(ctx, accountID, false, store.TaskQueryFilter{
+		TeamID:    teamID,
+		ProjectID: projectID,
+	})
+	if err != nil {
+		return nil
+	}
+	ids := make([]uuid.UUID, 0, len(bundles))
+	for _, b := range bundles {
+		if viewerCardRoles(b.Members, accountID).HasAny() {
+			ids = append(ids, b.Task.ID)
+		}
+	}
+	return ids
+}
+
+func (s *Service) publishOffboardingEvents(ctx context.Context, removedAccountID uuid.UUID, affectedTaskIDs []uuid.UUID) {
+	if s.events == nil {
+		return
+	}
+	if len(affectedTaskIDs) == 0 {
+		s.publishEvents([]uuid.UUID{removedAccountID}, "inbox.changed", map[string]any{})
+		return
+	}
+	for _, tid := range affectedTaskIDs {
+		tidStr := tid.String()
+		s.publishEvents([]uuid.UUID{removedAccountID}, "task.access_revoked", map[string]any{"task_id": tidStr})
+		s.publishEvents([]uuid.UUID{removedAccountID}, "inbox.changed", map[string]any{"task_id": tidStr})
+		if updated, err := s.store.GetTaskBundle(ctx, tid); err == nil {
+			s.publishEvents(s.taskAudience(ctx, updated), "task.updated", map[string]any{"task_id": tidStr})
+		}
+	}
+}
+
 func (s *Service) UpdateAccountStatus(ctx context.Context, p Principal, targetID uuid.UUID, newStatus model.AccountStatus, meta RequestMeta) (model.Account, error) {
 	if newStatus != model.AccountStatusActive && newStatus != model.AccountStatusDisabled {
 		return model.Account{}, newErr(http.StatusUnprocessableEntity, CodeValidationError, "status must be active or disabled")
@@ -100,9 +138,16 @@ func (s *Service) UpdateAccountStatus(ctx context.Context, p Principal, targetID
 	if err := s.policy.CanChangeAccountStatus(p.Account, target, newStatus, holdsAdmin); err != nil {
 		return model.Account{}, mapPolicyErr(err)
 	}
+	var affectedTasks []uuid.UUID
+	if newStatus == model.AccountStatusDisabled {
+		affectedTasks = s.collectMemberTaskIDs(ctx, targetID, nil, nil)
+	}
 	updated, err := s.store.SetAccountStatus(ctx, targetID, newStatus, s.now())
 	if err != nil {
 		return model.Account{}, mapStoreErr(err, "account not found", "conflict")
+	}
+	if newStatus == model.AccountStatusDisabled {
+		s.publishOffboardingEvents(ctx, targetID, affectedTasks)
 	}
 	s.audit(ctx, &p.Account.ID, "account.status_changed", "account", targetID.String(), meta, map[string]any{
 		"status": newStatus,
@@ -232,10 +277,12 @@ func (s *Service) DisableAgent(ctx context.Context, p Principal, agentID uuid.UU
 	if err := s.policy.CanGloballyDisableAgent(p.Account, rec.Account); err != nil {
 		return store.AgentRecord{}, mapPolicyErr(err)
 	}
+	affectedTasks := s.collectMemberTaskIDs(ctx, agentID, nil, nil)
 	updated, err := s.store.DisableAgentGlobally(ctx, agentID, s.now())
 	if err != nil {
 		return store.AgentRecord{}, mapStoreErr(err, "agent not found", "conflict")
 	}
+	s.publishOffboardingEvents(ctx, agentID, affectedTasks)
 	s.audit(ctx, &p.Account.ID, "agent.disabled", "agent", agentID.String(), meta, nil)
 	return updated, nil
 }
@@ -469,10 +516,11 @@ func (s *Service) RemoveTeamMember(ctx context.Context, p Principal, teamID, acc
 	if err := s.policy.CanRemoveTeamMember(p.Account, team, accountID, isProjAdmin); err != nil {
 		return mapPolicyErr(err)
 	}
+	affectedTasks := s.collectMemberTaskIDs(ctx, accountID, &teamID, nil)
 	if err := s.store.RemoveTeamMember(ctx, teamID, accountID, s.now()); err != nil {
 		return mapStoreErr(err, "team member not found", "conflict")
 	}
-	s.publishEvents([]uuid.UUID{accountID}, "inbox.changed", map[string]any{})
+	s.publishOffboardingEvents(ctx, accountID, affectedTasks)
 	s.audit(ctx, &p.Account.ID, "team.member_removed", "team", teamID.String(), meta, map[string]any{
 		"account_id": accountID.String(),
 	})
@@ -699,10 +747,11 @@ func (s *Service) RemoveProjectMember(ctx context.Context, p Principal, projectI
 	if err := s.policy.CanRemoveProjectMember(p.Account, team, proj, accountID); err != nil {
 		return mapPolicyErr(err)
 	}
+	affectedTasks := s.collectMemberTaskIDs(ctx, accountID, nil, &projectID)
 	if err := s.store.RemoveProjectMember(ctx, projectID, accountID, s.now()); err != nil {
 		return mapStoreErr(err, "project member not found", "conflict")
 	}
-	s.publishEvents([]uuid.UUID{accountID}, "inbox.changed", map[string]any{})
+	s.publishOffboardingEvents(ctx, accountID, affectedTasks)
 	s.audit(ctx, &p.Account.ID, "project.member_removed", "project", projectID.String(), meta, map[string]any{
 		"account_id": accountID.String(),
 	})

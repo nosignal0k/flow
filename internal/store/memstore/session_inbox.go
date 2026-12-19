@@ -253,6 +253,14 @@ func (m *MemStore) ReplyInboxItem(_ context.Context, params store.ReplyInboxPara
 	}
 	parent := m.messages[taskID][parentIdx]
 
+	// Reject already-closed items (including Winner A retrying a completed item) or recalled parents BEFORE race downgrade!
+	if parent.RecalledAt != nil ||
+		item.Status == model.InboxStatusCompleted ||
+		item.Status == model.InboxStatusRecalled ||
+		item.Status == model.InboxStatusExpired {
+		return store.ReplyInboxResult{}, store.ErrInboxItemClosed
+	}
+
 	// Check if any-mode race was already won by someone else -> graceful draft downgrade!
 	if item.Status == model.InboxStatusSuperseded || (parent.ReplyMode == model.ReplyModeAny && parent.ResolvedAt != nil) {
 		winnerName := ""

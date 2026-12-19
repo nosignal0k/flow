@@ -389,6 +389,14 @@ func (s *PGStore) ReplyInboxItem(ctx context.Context, params store.ReplyInboxPar
 		return store.ReplyInboxResult{}, mapErr(err)
 	}
 
+	// Reject already-closed items (including Winner A retrying a completed item) or recalled parents BEFORE race downgrade!
+	if parent.RecalledAt != nil ||
+		item.Status == model.InboxStatusCompleted ||
+		item.Status == model.InboxStatusRecalled ||
+		item.Status == model.InboxStatusExpired {
+		return store.ReplyInboxResult{}, store.ErrInboxItemClosed
+	}
+
 	// Graceful draft downgrade if any-mode race was already won!
 	if item.Status == model.InboxStatusSuperseded || (parent.ReplyMode == model.ReplyModeAny && parent.ResolvedAt != nil) {
 		winnerName := ""

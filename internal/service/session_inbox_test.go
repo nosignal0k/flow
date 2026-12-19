@@ -113,6 +113,16 @@ func TestM3SessionMessagesConcurrentAnyRaceRecallAndAgentRateLimit(t *testing.T)
 		t.Fatalf("expected exactly 1 winner and 1 graceful downgrade, got winners=%d downgraded=%d", winners, downgraded)
 	}
 
+	// Winner retrying/double-submitting their already-completed item MUST return 409 INBOX_ITEM_CLOSED (never duplicate archived_late_reply!)
+	winnerPrincipal := f.carolP
+	winnerItemID := carolItemID
+	if results[0].DowngradedFromRace {
+		winnerPrincipal = f.agentP
+		winnerItemID = agentItemID
+	}
+	_, err = f.svc.ReplyInboxItem(ctx, winnerPrincipal, winnerItemID, "Duplicate retry", nil)
+	assertAppErrCode(t, err, http.StatusConflict, service.CodeInboxItemClosed)
+
 	// Alice (question sender) cannot recall qMsg anymore because it was already answered -> 409 RECALL_BLOCKED!
 	_, err = f.svc.RecallSessionMessage(ctx, f.aliceP, qMsg.Message.ID)
 	assertAppErrCode(t, err, http.StatusConflict, service.CodeRecallBlocked)
@@ -150,8 +160,21 @@ func TestM3SessionMessagesConcurrentAnyRaceRecallAndAgentRateLimit(t *testing.T)
 	if err != nil {
 		t.Fatalf("SendSessionMessage unhandledQ: %v", err)
 	}
+	bobInBeforeRecall, _ := f.svc.ListInbox(ctx, f.bobP, "ddl", nil, nil)
+	var recalledTargetItemID uuid.UUID
+	for _, s := range bobInBeforeRecall.Sessions {
+		for _, it := range s.Items {
+			if it.Item.MessageID == unhandledQ.Message.ID {
+				recalledTargetItemID = it.Item.ID
+			}
+		}
+	}
 	if _, err := f.svc.RecallSessionMessage(ctx, f.aliceP, unhandledQ.Message.ID); err != nil {
 		t.Fatalf("expected unhandled @ question to recall cleanly: %v", err)
+	}
+	if recalledTargetItemID != uuid.Nil {
+		_, err = f.svc.ReplyInboxItem(ctx, f.bobP, recalledTargetItemID, "Reply after recall", nil)
+		assertAppErrCode(t, err, http.StatusConflict, service.CodeInboxItemClosed)
 	}
 
 	// 5. Agent-to-Agent @ loop rate limit
@@ -289,9 +312,46 @@ func TestM3ReviewHandoverOffboardingSuccessionAndInboxSort(t *testing.T) {
 		t.Fatalf("Bob historical note: %v", err)
 	}
 
+	// Attach recording SSE publisher before removing Bob from project to verify task.access_revoked & task.updated emissions!
+	type pubRecord struct {
+		recipients []uuid.UUID
+		eventType  string
+		payload    map[string]any
+	}
+	var pubMu sync.Mutex
+	var published []pubRecord
+	f.svc.SetEventPublisher(pubFunc(func(ids []uuid.UUID, ev string, payload map[string]any) {
+		pubMu.Lock()
+		defer pubMu.Unlock()
+		published = append(published, pubRecord{recipients: ids, eventType: ev, payload: payload})
+	}))
+
 	// Remove Bob from project -> triggers atomic offboarding succession on all 4 tasks!
 	if err := f.svc.RemoveProjectMember(ctx, f.aliceP, f.project.ID, bobID, meta); err != nil {
 		t.Fatalf("RemoveProjectMember bob: %v", err)
+	}
+
+	// Verify SSE offboarding events: Bob received task.access_revoked for c4, and Alice received task.updated for c3!
+	gotRevokedC4 := false
+	gotUpdatedC3 := false
+	for _, rec := range published {
+		if rec.eventType == "task.access_revoked" && rec.payload["task_id"] == c4.Summary.Bundle.Task.ID.String() {
+			for _, id := range rec.recipients {
+				if id == bobID {
+					gotRevokedC4 = true
+				}
+			}
+		}
+		if rec.eventType == "task.updated" && rec.payload["task_id"] == c3.Summary.Bundle.Task.ID.String() {
+			for _, id := range rec.recipients {
+				if id == aliceID {
+					gotUpdatedC3 = true
+				}
+			}
+		}
+	}
+	if !gotRevokedC4 || !gotUpdatedC3 {
+		t.Fatalf("missing offboarding SSE events: revokedC4=%v updatedC3=%v", gotRevokedC4, gotUpdatedC3)
 	}
 
 	// Verify Case 1: Carol is now Creator & Owner
@@ -323,4 +383,10 @@ func TestM3ReviewHandoverOffboardingSuccessionAndInboxSort(t *testing.T) {
 	if !foundBobHist {
 		t.Fatalf("Case 4 failed: Bob's historical message with frozen snapshot was lost")
 	}
+}
+
+type pubFunc func(ids []uuid.UUID, eventType string, payload map[string]any)
+
+func (f pubFunc) Publish(ids []uuid.UUID, eventType string, payload map[string]any) {
+	f(ids, eventType, payload)
 }
